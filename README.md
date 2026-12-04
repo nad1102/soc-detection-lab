@@ -41,7 +41,9 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 
 - Campaign: **5,654 events → 68 alerts** (R1 20, R2 48) = **8.5:1**.
 - Tuning: R2 **48 → 14** on the same 24h data; R3 **0 → 4 sequences** after LogonType 3.
-- Gaps: **2.109 s** clean logon; **637.58 s** lockout.
+- R3 caught the success **2.109 s** after the last failure in a clean run, and
+  **637.58 s** in the run where Windows lockout policy intervened. Both runs are
+  kept in the index.
 - Traces: 10 alerts end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
 
 ## What I can do for you
