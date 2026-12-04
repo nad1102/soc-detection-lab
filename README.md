@@ -12,6 +12,9 @@ soc-detection-lab/
 └─ reports/report-3.md · report-template.md
 ```
 
+Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
+sets** (dataset-based validation); images were not renamed or recompressed.
+
 ## Problem
 
 - Rules must fire on real events and be explainable, not just return rows.
