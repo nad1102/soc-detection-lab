@@ -1,0 +1,32 @@
+title: SOCLAB R4 - New country for user (SigninLogs New Terms)
+id: c7e2a4d9-6b31-4f58-9a0d-3e5b7c1f8d26
+status: experimental
+description: >-
+  First successful sign-in (ResultType 0) for a UserPrincipalName and
+  Location.countryOrRegion pair within a 30 day history window.
+  Implemented in Elastic as a New Terms rule, not as a Sigma correlation.
+references:
+  - https://attack.mitre.org/techniques/T1078/004/
+author: SOC lab
+date: 2026-12-05
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    ResultType: 0
+  condition: selection
+fields:
+  - UserPrincipalName
+  - Location.countryOrRegion
+  - IPAddress
+  - AppDisplayName
+falsepositives:
+  - Travel
+  - VPN egress in another country
+level: medium
+tags:
+  - attack.defense_evasion
+  - attack.t1078.004
+# NOTE: New Terms = fields UserPrincipalName + Location.countryOrRegion,
+# history_window_start now-30d, evaluated in Elastic (no Sigma equivalent).

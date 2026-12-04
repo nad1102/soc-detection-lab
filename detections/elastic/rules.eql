@@ -1,0 +1,30 @@
+// SOCLAB EQL rules (Elastic 8.17) -- matches the Kibana detection rules
+
+// R3 - 5 failed logons then a successful network/RDP logon (15m, same user+IP)
+sequence by winlog.event_data.TargetUserName, winlog.event_data.IpAddress
+  with maxspan=15m
+  [any where winlog.event_id == "4625"] with runs=5
+  [any where winlog.event_id == "4624" and winlog.event_data.LogonType in ("3","10")]
+
+// R2 - PowerShell 4104 keyword blocks (threshold 3 per host / 5m is done in
+// the alerting layer; this is the raw event filter)
+any where winlog.event_id == "4104" and
+  (message : "DownloadString" or message : "IEX" or
+   message : "FromBase64String" or message : "amsiInitFailed")
+
+// R5 - Office parent spawning a shell/LOLBin
+any where winlog.event_id == "1" and
+  (winlog.event_data.ParentImage : "*winword.exe" or
+   winlog.event_data.ParentImage : "*excel.exe") and
+  (winlog.event_data.Image : "*cmd.exe" or
+   winlog.event_data.Image : "*powershell.exe" or
+   winlog.event_data.Image : "*rundll32.exe" or
+   winlog.event_data.Image : "*mshta.exe" or
+   winlog.event_data.Image : "*wscript.exe" or
+   winlog.event_data.Image : "*regsvr32.exe" or
+   winlog.event_data.Image : "*certutil.exe" or
+   winlog.event_data.Image : "*bitsadmin.exe")
+
+// R1 - threshold 5x4625 per user (implemented as a Kibana threshold rule)
+// R4 - new (UserPrincipalName, countryOrRegion) pair (Kibana New Terms rule,
+//      not expressible in EQL)

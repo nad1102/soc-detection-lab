@@ -1,0 +1,29 @@
+// Q1 - Failed logons (brute force raw hunt) -- 220 events
+event.code:"4625" and winlog.event_data.TargetUserName:*
+
+// Q2 - PowerShell 4104 with download/obfuscation keywords -- 79 events
+winlog.event_id:"4104" and message:("DownloadString" or "IEX" or "FromBase64String" or "amsiInitFailed")
+
+// Q3 - Successful RDP logons (LogonType 10) -- 6 events
+winlog.event_id:"4624" and winlog.event_data.LogonType:"10"
+
+// Q4 - Explicit credential use (4648) -- 503 events
+winlog.event_id:"4648"
+
+// Q5 - Masquerading svchost (Sysmon 1) -- 1 event
+winlog.event_id:"1" and winlog.event_data.Image:*svchost.exe
+  and not winlog.event_data.OriginalFileName:"svchost.exe"
+
+// Q6 - Scheduled task creation (4698) -- 19 events
+winlog.event_id:"4698" and winlog.event_data.TaskName:*
+
+// Q7 - Office child process (EVTX positive + OTRF negative)
+// index evtx-scenario4-2026.12.04 -- 4 events
+winlog.event_id:"1" and winlog.event_data.ParentImage:*winword.exe
+// index otrf-scenario4-2026.12.04 -- 2 events
+winlog.event_id:"1" and winlog.event_data.ParentImage:*excel.exe
+
+// Q8 - Sign-in failures then success (SigninLogs)
+// fixture-signin-* -- 1 sequence (5x50126 VN -> 0 SG)
+// signin-public-*  -- 1 sequence (3x50074 -> 0, US)
+ResultType:(*) and UserPrincipalName:*

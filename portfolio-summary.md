@@ -1,0 +1,31 @@
+# Portfolio summary — SOC detection lab
+
+Five scenarios, five rules, eight hunting queries. Numbers below are measured,
+not estimated.
+
+| Scenario | ATT&CK | Data | Rule | Evidence |
+|---|---|---|---|---|
+| 1. Brute force | T1110.001 | Self-generated 4625 burst (lab_a1..a8) | R1 threshold 5/user/10m | `screenshots/scenario-1/` |
+| 2. PowerShell | T1059.001 | 4104 `IEX`/`DownloadString` blocks | R2 threshold 3/host/5m | `screenshots/scenario-2/` |
+| 3. Cloud sign-in | T1078.004 | Public 5 events + synthetic fixture 250 | R4 New Terms 30d | `screenshots/scenario-3/` (partial) |
+| 4. Office macro | T1204.002 | EVTX positive 4 events / OTRF negative 2 | R5 query | `screenshots/scenario-4/` (partial) |
+| 5. Scheduled task | T1053.005 | 4698 (13 events) + Sysmon schtasks | hunting Q6 (no rule) | `screenshots/scenario-5/` |
+
+## Key results
+
+- 5 detections (R1, R2, R3, R4, R5); R1/R2 threshold, R3 EQL, R4 New Terms, R5 query.
+- 8 queries: Q1 220 · Q2 79 · Q3 6 · Q4 503 · Q5 1 · Q6 19 · Q7 4/2 · Q8 1/1.
+- Campaign: 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident.
+- Tuning: R2 48 → 14 (same 24h data); R3 0 → 4 sequences after accepting LogonType 3.
+- Gaps: 2.109 s clean logon; 637.58 s lockout.
+- 10 alerts traced end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
+
+## Honest limitations
+
+- Scenario 3 fixture is **synthetic, not real telemetry**; public telemetry is
+  only 5 events. ES audit is unavailable on the Basic license.
+- Scenario 4 positive comes from EVTX-ATTACK-SAMPLES (2 R5 pairs), not from a
+  live Office install.
+- Scenario 5 has no dedicated rule (hunting only).
+- Scenario 3/4 screenshots are a partial set (2 of 5).
+- Atomic executor broken; tests were run manually.

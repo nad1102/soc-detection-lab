@@ -1,0 +1,42 @@
+title: SOCLAB R5 - Office parent spawning shell/LOLBin
+id: 5c1f0a72-9d34-4b7e-8a61-2f0c3d9b7e14
+status: experimental
+description: WINWORD or EXCEL spawning cmd, powershell, rundll32, mshta, wscript, regsvr32, certutil or bitsadmin.
+references:
+  - https://attack.mitre.org/techniques/T1204/002/
+  - https://attack.mitre.org/techniques/T1218/
+author: SOC lab
+date: 2026-12-05
+logsource:
+  product: windows
+  category: process_creation
+  service: sysmon
+detection:
+  parent:
+    EventID: 1
+    ParentImage|endswith:
+      - '\WINWORD.EXE'
+      - '\EXCEL.EXE'
+  child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\rundll32.exe'
+      - '\mshta.exe'
+      - '\wscript.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\bitsadmin.exe'
+  condition: parent and child
+fields:
+  - ParentImage
+  - Image
+  - CommandLine
+  - User
+falsepositives:
+  - Legitimate Office add-ins that launch signed helpers
+level: high
+tags:
+  - attack.execution
+  - attack.t1204.002
+  - attack.t1218

@@ -1,0 +1,38 @@
+title: SOCLAB R3 - 5 failed logons then successful logon (EQL sequence)
+id: 22e587a8-3dd9-4b45-8d88-85888ab6dc49
+status: experimental
+description: >-
+  Five failed logons for the same user and source IP followed by a successful
+  network (LogonType 3) or RDP (LogonType 10) logon within 15 minutes.
+  Sigma cannot express this sequence natively; the detection is implemented
+  as an Elastic EQL sequence (see detections/elastic/rules.eql).
+references:
+  - https://attack.mitre.org/techniques/T1110/001/
+author: SOC lab
+date: 2026-12-05
+logsource:
+  product: windows
+  service: security
+detection:
+  failed:
+    EventID: 4625
+  success:
+    EventID: 4624
+    LogonType:
+      - 3
+      - 10
+  condition: failed | count() by TargetUserName, IpAddress >= 5
+  timeframe: 15m
+fields:
+  - TargetUserName
+  - IpAddress
+  - LogonType
+falsepositives:
+  - User retrying a password and then succeeding
+level: medium
+tags:
+  - attack.credential_access
+  - attack.t1110.001
+# NOTE: correlation with the success leg is done in EQL:
+#   sequence by TargetUserName, IpAddress with maxspan=15m
+#     [4625] with runs=5 [4624 and LogonType in ("3","10")]

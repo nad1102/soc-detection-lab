@@ -1,0 +1,31 @@
+title: SOCLAB R2 - PowerShell 4104 keyword blocks threshold per host
+id: d4b7e2a1-6c58-4f91-8a3d-2e7b5c9f1a46
+status: experimental
+description: Three or more PowerShell script-block events containing download/obfuscation keywords per host in 5 minutes.
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+author: SOC lab
+date: 2026-12-05
+logsource:
+  product: windows
+  service: powershell
+detection:
+  selection:
+    EventID: 4104
+    ScriptBlockText|contains:
+      - DownloadString
+      - IEX
+      - FromBase64String
+      - amsiInitFailed
+  condition: selection | count() by Computer >= 3
+  timeframe: 5m
+fields:
+  - Computer
+  - ScriptBlockText
+falsepositives:
+  - Admin scripts that download modules
+  - Security tooling that uses IEX
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
