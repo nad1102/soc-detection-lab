@@ -1,3 +1,6 @@
+// Kibana Query Language (KQL) for the lab's Elastic 8.17 index.
+// These are NOT Microsoft Sentinel KQL and were not run on Log Analytics.
+
 // Q1 - Failed logons (brute force raw hunt) -- 220 events
 event.code:"4625" and winlog.event_data.TargetUserName:*
 

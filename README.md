@@ -37,7 +37,7 @@ sets** (dataset-based validation); images were not renamed or recompressed.
 Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture, 4 EVTX 2 R5 pairs.
 - Q1 4625=220 · Q2 4104kw=79 · Q3 4624/LT10=6 · Q4 4648=503 · Q5 masq=1 · Q6 4698=19 · Q7 4/2 · Q8 1/1.
 - R3: 3 clusters of 5 failures + 1 success (type 3); R2: 3-block clusters.
-- Query result counts measured 2026-12-06, after the campaign dataset.
+- Query result counts measured 2026-12-05, after the campaign dataset.
 - Screenshots for scenario 3 and 4 are a partial set (dataset-based validation).
 
 ## What happened
@@ -55,6 +55,8 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 - Run purple-team validation and explain every alert (10 traced end-to-end).
 - Reduce alert fatigue without losing coverage: R2 48 → 14, R3 0 → 4 with type-3 coverage.
 - Map Sigma → KQL/EQL, document gaps, and write reproducible lab reports.
+  The `KQL` file is **Kibana Query Language** against Elastic; the Sentinel/Log
+  Analytics translations were not executed (no Sentinel workspace in this lab).
 
 ## Limitations
 
@@ -63,3 +65,6 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 - Elastic audit logging is unavailable on the Basic license and is disabled.
 - Scenario 3/4 screenshots are a partial set (2 of 5 each).
 - R4 fixture is synthetic; R1/R2 windows have ≥15 events, R4 fixture trace has 2.
+- The `KQL` queries are **Kibana Query Language** run on Elastic 8.17. The
+  Sigma→Sentinel KQL translations are documentation only and were **not executed**
+  on Microsoft Sentinel / Log Analytics (no workspace available).

@@ -1,4 +1,9 @@
-# Sigma → KQL → EQL mapping
+# Sigma → KQL (Kibana) → EQL mapping
+
+> Scope: the `KQL` column uses **Kibana Query Language** against Elastic 8.17,
+> where every query was executed. The equivalent **Microsoft Sentinel KQL** is a
+> translation only and was **not executed** on Log Analytics (no workspace in this
+> lab). Treat Sentinel syntax as untested.
 
 | Rule | Sigma file | KQL (hunting) | Elastic rule | Notes |
 |---|---|---|---|---|
