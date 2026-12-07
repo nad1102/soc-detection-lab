@@ -60,6 +60,7 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 
 ## Limitations
 
+- KQL is a translation of the Sigma rules and was tested against the same events in Elastic; it has **not** been executed in Microsoft Sentinel / Log Analytics (no tenant available).
 - Atomic Red Team executor is broken in this lab (`Access is denied`); tests ran manually.
 - No licensed Office on the host; scenario 4 uses public telemetry.
 - Elastic audit logging is unavailable on the Basic license and is disabled.
