@@ -1,7 +1,11 @@
 title: AWS S3 bucket policy allows public principal
 id: 85a95ed4-aa66-4299-9fc1-69bd2db4f43e
 status: experimental
-description: A bucket policy or ACL was written that allows public access (Principal "*" or public-read ACL).
+description: >-
+  A bucket policy or ACL was written that allows public access: an Allow
+  statement with Principal "*" (or Principal.AWS containing "*"), or a public /
+  authenticated-read canned ACL. Deny statements and failed API calls are
+  excluded.
 references:
   - https://attack.mitre.org/techniques/T1530/
 author: SOC lab
@@ -16,10 +20,12 @@ detection:
   selection_policy:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPolicy
+    requestParameters.bucketPolicy.Statement.Effect: Allow
     requestParameters.bucketPolicy.Statement.Principal: '\*'
   selection_policy_aws:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPolicy
+    requestParameters.bucketPolicy.Statement.Effect: Allow
     requestParameters.bucketPolicy.Statement.Principal.AWS: '\*'
   selection_acl:
     eventSource: s3.amazonaws.com
@@ -27,6 +33,7 @@ detection:
     requestParameters.x-amz-acl:
       - public-read
       - public-read-write
+      - authenticated-read
   filter_failed:
     errorCode|exists: true
   condition: (selection_policy or selection_policy_aws or selection_acl) and not filter_failed

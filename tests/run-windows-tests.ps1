@@ -3,10 +3,7 @@ param(
   [string]$Sigma = $env:SIGMA_CLI
 )
 
-if (-not $Sigma) {
-  $candidate = "D:\HyperV\python-embed\Scripts\sigma.exe"
-  $Sigma = if (Test-Path $candidate) { $candidate } else { "sigma" }
-}
+if (-not $Sigma) { $Sigma = "sigma" }
 
 $fixtures = Join-Path $PSScriptRoot "windows"
 $rules = Join-Path (Join-Path $Root "detections") "sigma"
@@ -15,7 +12,7 @@ $pass = 0
 
 function Read-Events {
   param([string]$Path)
-  Get-Content $Path | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_ | ConvertFrom-Json }
+  @(Get-Content $Path | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_ | ConvertFrom-Json })
 }
 
 function Add-Result {
@@ -24,75 +21,143 @@ function Add-Result {
   "{0} {1}: {2}" -f ($(if ($Ok) { "PASS" } else { "FAIL" })), $Name, $Detail
 }
 
-# R1: five 4625 for one user
-$r1p = Read-Events (Join-Path $fixtures "R1-positive.jsonl")
-$r1n = Read-Events (Join-Path $fixtures "R1-negative.jsonl")
-$r1pMax = ($r1p | Where-Object EventID -eq 4625 | Group-Object TargetUserName | Measure-Object Count -Maximum).Maximum
-$r1nMax = ($r1n | Where-Object EventID -eq 4625 | Group-Object TargetUserName | Measure-Object Count -Maximum).Maximum
-Add-Result "R1 positive" ($r1pMax -ge 5) "max 4625 per user=$r1pMax (expect >=5)"
-Add-Result "R1 negative" ($r1nMax -lt 5) "max 4625 per user=$r1nMax (expect <5)"
-
-# R2: three 4104 keyword events per host
-$keywords = @("DownloadString", "IEX", "FromBase64String", "amsiInitFailed")
-function Get-R2Max {
-  param($Events)
-  $hits = $Events | Where-Object {
-    $ev = $_
-    $ev.EventID -eq 4104 -and ($keywords | Where-Object { $ev.ScriptBlockText -and $ev.ScriptBlockText.Contains($_) })
+function Invoke-SigmaMatch {
+  param(
+    [string]$Rule,
+    [string]$Fixture,
+    [string]$Product,
+    [string]$Service,
+    [string]$Category
+  )
+  $args = @("match", $Rule, "--events", $Fixture, "--product", $Product)
+  if ($Service) { $args += @("--service", $Service) }
+  if ($Category) { $args += @("--category", $Category) }
+  $out = & $Sigma @args 2>&1
+  $code = $LASTEXITCODE
+  $text = $out -join " "
+  $m = [regex]::Match($text, '(\d+) match(?:es)? of (\d+) rule')
+  $count = if ($m.Success) { [int]$m.Groups[1].Value } else { -1 }
+  return @{
+    Valid = ($code -eq 0 -and $m.Success)
+    Count = $count
   }
-  $max = ($hits | Group-Object Computer | Measure-Object Count -Maximum).Maximum
-  if (-not $max) { return 0 }
-  return $max
 }
-$r2pMax = Get-R2Max (Read-Events (Join-Path $fixtures "R2-positive.jsonl"))
-$r2nMax = Get-R2Max (Read-Events (Join-Path $fixtures "R2-negative.jsonl"))
-Add-Result "R2 positive" ($r2pMax -ge 3) "max keyword 4104 per host=$r2pMax (expect >=3)"
-Add-Result "R2 negative" ($r2nMax -lt 3) "max keyword 4104 per host=$r2nMax (expect <3)"
 
-# R3: five failures then a type 3/10 success for same user+IP within 15m
+# R1: five 4625 for one user inside a real 10-minute sliding window.
+function Test-R1Window {
+  param($Events, [int]$Threshold = 5, [int]$Minutes = 10)
+  $failed = @($Events | Where-Object { $_.EventID -eq 4625 })
+  foreach ($anchor in $failed) {
+    $start = [datetime]$anchor.'@timestamp'
+    $end = $start.AddMinutes($Minutes)
+    $count = 0
+    foreach ($e in $failed) {
+      if ($e.TargetUserName -ne $anchor.TargetUserName) { continue }
+      $t = [datetime]$e.'@timestamp'
+      if ($t -ge $start -and $t -le $end) { $count++ }
+    }
+    if ($count -ge $Threshold) { return $true }
+  }
+  return $false
+}
+
+$r1Base = Invoke-SigmaMatch -Rule (Join-Path $rules "R1-brute-force.yml") `
+  -Fixture (Join-Path $fixtures "R1-positive.jsonl") -Product windows -Service security
+Add-Result "R1 Sigma base" ($r1Base.Valid -and $r1Base.Count -ge 1) "sigma matches=$($r1Base.Count)"
+Add-Result "R1 window positive" (Test-R1Window (Read-Events (Join-Path $fixtures "R1-positive.jsonl"))) "5 failures inside 10m"
+Add-Result "R1 window short negative" (-not (Test-R1Window (Read-Events (Join-Path $fixtures "R1-negative.jsonl")))) "only 4 failures"
+Add-Result "R1 window spread negative" (-not (Test-R1Window (Read-Events (Join-Path $fixtures "R1-window-negative.jsonl")))) "5 failures spread over 12m"
+
+# R2: three case-insensitive keyword 4104 events per host inside 5 minutes.
+$keywords = @("DownloadString", "IEX", "FromBase64String", "amsiInitFailed")
+function Get-R2Hits {
+  param($Events)
+  $hits = @()
+  foreach ($e in $Events) {
+    if ($e.EventID -ne 4104 -or -not $e.ScriptBlockText) { continue }
+    $text = $e.ScriptBlockText.ToLowerInvariant()
+    foreach ($kw in $keywords) {
+      if ($text.Contains($kw.ToLowerInvariant())) { $hits += $e; break }
+    }
+  }
+  return $hits
+}
+function Test-R2Window {
+  param($Events, [int]$Threshold = 3, [int]$Minutes = 5)
+  $hits = @(Get-R2Hits $Events)
+  foreach ($anchor in $hits) {
+    $start = [datetime]$anchor.'@timestamp'
+    $end = $start.AddMinutes($Minutes)
+    $count = 0
+    foreach ($e in $hits) {
+      if ($e.Computer -ne $anchor.Computer) { continue }
+      $t = [datetime]$e.'@timestamp'
+      if ($t -ge $start -and $t -le $end) { $count++ }
+    }
+    if ($count -ge $Threshold) { return $true }
+  }
+  return $false
+}
+
+$r2Base = Invoke-SigmaMatch -Rule (Join-Path $rules "R2-powershell-4104.yml") `
+  -Fixture (Join-Path $fixtures "R2-positive.jsonl") -Product windows -Service powershell
+Add-Result "R2 Sigma base" ($r2Base.Valid -and $r2Base.Count -ge 1) "sigma matches=$($r2Base.Count)"
+Add-Result "R2 window positive" (Test-R2Window (Read-Events (Join-Path $fixtures "R2-positive.jsonl"))) "3 keyword blocks inside 5m"
+Add-Result "R2 window benign negative" (-not (Test-R2Window (Read-Events (Join-Path $fixtures "R2-negative.jsonl")))) "no keyword blocks"
+Add-Result "R2 window spread negative" (-not (Test-R2Window (Read-Events (Join-Path $fixtures "R2-window-negative.jsonl")))) "3 blocks spread over 6m"
+Add-Result "R2 lowercase positive" (Test-R2Window (Read-Events (Join-Path $fixtures "R2-lowercase-positive.jsonl"))) "lowercase iex/downloadstring still matches"
+
+# R3: five failures then a type 3/10 success for the same user+IP within 15m.
 function Test-R3 {
   param($Events)
-  $events = $Events | Sort-Object { [datetime]$_.'@timestamp' }
-  $success = $events | Where-Object { $_.EventID -eq 4624 -and $_.LogonType -in @("3", "10") }
+  $events = @($Events | Sort-Object { [datetime]$_.'@timestamp' })
+  $success = @($events | Where-Object { $_.EventID -eq 4624 -and $_.LogonType -in @("3", "10") })
   foreach ($s in $success) {
-    $start = ([datetime]$s.'@timestamp').AddMinutes(-15)
-    $failures = $events | Where-Object {
+    $end = [datetime]$s.'@timestamp'
+    $start = $end.AddMinutes(-15)
+    $failures = @($events | Where-Object {
       $_.EventID -eq 4625 -and $_.TargetUserName -eq $s.TargetUserName -and
       $_.IpAddress -eq $s.IpAddress -and
-      ([datetime]$_.'@timestamp') -ge $start -and ([datetime]$_.'@timestamp') -le ([datetime]$s.'@timestamp')
-    }
+      ([datetime]$_.'@timestamp') -ge $start -and ([datetime]$_.'@timestamp') -le $end
+    })
     if ($failures.Count -ge 5) { return $true }
   }
   return $false
 }
-Add-Result "R3 positive" (Test-R3 (Read-Events (Join-Path $fixtures "R3-positive.jsonl"))) "5 failures then type 3 success"
-Add-Result "R3 negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-negative.jsonl")))) "type 2 success must not match"
+Add-Result "R3 sequence positive" (Test-R3 (Read-Events (Join-Path $fixtures "R3-positive.jsonl"))) "5 failures then type 3 success"
+Add-Result "R3 type-2 negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-negative.jsonl")))) "type 2 success must not match"
+Add-Result "R3 multi-user negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-multiuser-negative.jsonl")))) "failures split across users/IPs"
+Add-Result "R3 timeout negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-timeout-negative.jsonl")))) "success 20m after last failure"
+Add-Result "R3 LogonType 10 positive" (Test-R3 (Read-Events (Join-Path $fixtures "R3-lt10-positive.jsonl"))) "RDP success still matches"
 
-# R4: first-seen country logic fixture (Elastic New Terms is the real engine)
+# R4: fixture schema / first-seen-country logic. This is NOT the New Terms engine.
 function Test-R4 {
   param($Events)
-  $ok = $Events | Where-Object ResultType -eq 0 | Group-Object UserPrincipalName | Where-Object {
-    ($_.Group | ForEach-Object { $_.Location.countryOrRegion } | Sort-Object -Unique).Count -gt 1
+  $successful = @($Events | Where-Object { $_.ResultType -eq 0 })
+  foreach ($group in ($successful | Group-Object UserPrincipalName)) {
+    $countries = @($group.Group | ForEach-Object { $_.Location.countryOrRegion } | Sort-Object -Unique)
+    if ($countries.Count -gt 1) { return $true }
   }
-  return [bool]$ok
+  return $false
 }
-Add-Result "R4 positive" (Test-R4 (Read-Events (Join-Path $fixtures "R4-positive.jsonl"))) "different countries for one UPN (logic fixture)"
-Add-Result "R4 negative" (-not (Test-R4 (Read-Events (Join-Path $fixtures "R4-negative.jsonl")))) "same country only"
+Add-Result "R4 country positive" (Test-R4 (Read-Events (Join-Path $fixtures "R4-positive.jsonl"))) "two successful countries for one UPN"
+Add-Result "R4 same-country negative" (-not (Test-R4 (Read-Events (Join-Path $fixtures "R4-negative.jsonl")))) "one country only"
+Add-Result "R4 failed-login negative" (-not (Test-R4 (Read-Events (Join-Path $fixtures "R4-failed-country-negative.jsonl")))) "country 2 is ResultType 50126 and must be ignored"
+Write-Output "NOTE R4: this harness checks fixture schema + country cardinality; it does not run the Elastic New Terms engine."
 
-# R5: actual Sigma match against process_creation fixtures
+# R5: actual Sigma match against process_creation fixtures.
 function Test-R5 {
   param([string]$Fixture)
   $rule = Join-Path $rules "R5-office-child-shell.yml"
-  $out = & $Sigma match $rule --events (Join-Path $fixtures $Fixture) `
-    --product windows --category process_creation --service sysmon 2>&1
-  $text = $out -join " "
-  $m = [regex]::Match($text, '(\d+) match(?:es)? of (\d+) rule')
-  if ($m.Success) { return [int]$m.Groups[1].Value -ge 1 }
-  return $false
+  $r = Invoke-SigmaMatch -Rule $rule -Fixture (Join-Path $fixtures $Fixture) `
+    -Product windows -Category process_creation
+  return $r
 }
-Add-Result "R5 positive" (Test-R5 "R5-positive.json") "WINWORD -> cmd must match"
-Add-Result "R5 negative" (-not (Test-R5 "R5-negative.json")) "explorer -> cmd must not match"
+$r5p = Test-R5 "R5-positive.json"
+$r5n = Test-R5 "R5-negative.json"
+Add-Result "R5 Sigma positive" ($r5p.Valid -and $r5p.Count -ge 1) "WINWORD -> cmd must match"
+Add-Result "R5 Sigma negative" ($r5n.Valid -and $r5n.Count -eq 0) "explorer -> cmd must not match"
 
 Write-Output "== summary =="
-Write-Output "cases=10 pass=$pass failures=$fail"
+Write-Output "cases=$($pass + $fail) pass=$pass failures=$fail"
 exit $fail

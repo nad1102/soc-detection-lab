@@ -15,15 +15,18 @@ Helper scripts:
 The setup/simulate/cleanup scripts use the `soclab-sandbox` profile. Review the
 commands before using `-Execute`; they create or delete real AWS resources.
 
-Runtime-tested in the lab: `01` (exit 0), `04` (243 redacted records exported),
-`05` (1 record indexed), `06` dry-run. `02`/`03` are syntax-checked but were not
-re-run because they create/recreate the trail, bucket, user and role.
+Runtime-tested in the lab: `01` (exit 0), `04` (243 redacted, de-duplicated
+records), `05` (243 records indexed into a fresh flattened index), `06` dry-run.
+`02`/`03` are syntax-checked but were not re-run because they create/recreate the
+trail, bucket, user and role. `02` now attaches the required CloudTrail S3 bucket
+policy before `create-trail`; `03 -Execute -PublicBucket <bucket>` generates the
+S3 event (without `-PublicBucket`, S5 is skipped and the dry-run says so).
 
 ## 1. Check tools
 
 ```powershell
 aws --version
-sigma --version
+sigma --help   # sigma-cli has no --version flag
 aws sts get-caller-identity --profile soclab-sandbox --query Account --output text
 ```
 
@@ -68,7 +71,7 @@ aws cloudtrail start-logging --name soclab-mgmt-trail --profile soclab-sandbox
 powershell -File tests\run-tests.ps1
 ```
 
-The runner has 26 positive/negative cases, uses `$PSScriptRoot` for the repo
+The runner has 29 positive/negative cases, uses `$PSScriptRoot` for the repo
 root and accepts `SIGMA_CLI` from the environment. GitHub Actions runs the same
 suite on push and pull request.
 
@@ -79,12 +82,13 @@ For ELK validation, use `cloudtrail-aws-main` (fixed main, 87 docs) or
 ## 6. Cleanup
 
 ```powershell
-aws iam delete-access-key --user-name soclab-attacker-test --access-key-id <id> --profile soclab-sandbox
-aws iam detach-user-policy --user-name soclab-attacker-test `
-  --policy-arn arn:aws:iam::aws:policy/AdministratorAccess --profile soclab-sandbox
-aws iam delete-user --user-name soclab-attacker-test --profile soclab-sandbox
-aws s3 rb s3://soclab-public-test-<suffix> --force --profile soclab-sandbox
+# Preferred: the script deletes access keys, the user, the role, stops the trail,
+# and (with -DeleteBucket) removes every version/delete marker before the bucket.
+powershell -File scripts\06-cleanup.ps1 -Bucket soclab-public-test-<suffix> -DeleteBucket -Execute
 ```
+
+`s3 rb --force` alone fails with `BucketNotEmpty` on a versioned bucket, which
+is why `06` lists and deletes object versions and delete markers first.
 
 Document retained resources (trail, log bucket, budget, admin profile) in
 `evidence/cleanup.txt`. Rotate or delete the admin access key when the lab is

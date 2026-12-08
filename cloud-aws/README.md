@@ -17,8 +17,11 @@ real fixtures, synthetic edge cases and Elastic.
 - Validation index `cloudtrail-aws-2026.12-v2` (87 docs: 85 + S3 replay +
   ConsoleLogin replay).
 - Aliases: `cloudtrail-aws-main` -> fixed main; `cloudtrail-aws-current` -> v2.
-- Index template `cloudtrail-aws` keeps the flattened mapping for future indices.
-- Data views: `CloudTrail main (fixed)` and `CloudTrail current (v2)`.
+- Index template `cloudtrail-aws` keeps the flattened mapping and
+  `number_of_replicas: 0` for future indices.
+- Data views: `CloudTrail main (fixed)`, `CloudTrail current (v2)`, and
+  `CloudTrail snapshot (85)` (the old `cloudtrail-aws-*` view was narrowed to the
+  immutable snapshot so it no longer counts all three indices).
 
 ## Rules (6)
 
@@ -27,9 +30,35 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + negative (event in `ap-southeast-2`) |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
-| `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
-| `aws_cloudtrail_updated.yml` | T1562.008 | PASS real event + negative |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + ELK v2 converted query (1 match; negative 0) |
+| `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
+| `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 match; negative 0) |
+
+**ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
+the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
+Logs") is replaced by `T1685.002` ("Disable or Modify Cloud Log") under the
+`defense-impairment` tactic. The rules use the current IDs so `sigma check` is
+clean; the old ID is kept here only for readers coming from older material.
+
+## S3 public-policy rule
+
+The rule requires an `Allow` statement, so a `Deny` statement with
+`Principal: "*"` (for example an `aws:SecureTransport` enforcement policy) is not
+an alert. It matches:
+
+- `PutBucketPolicy` with `Effect: Allow` and `Principal: '\*'`;
+- `PutBucketPolicy` with `Effect: Allow` and `Principal.AWS: '\*'` (including an
+  array containing `"*"`);
+- `PutBucketAcl` with `public-read`, `public-read-write`, or
+  `authenticated-read`;
+- all of the above only when `errorCode` is absent.
+
+`\*` is a literal escaped wildcard, not a Sigma wildcard. The only intentional
+`sigma check` exclusion is `escaped_wildcard`.
+
+Known gaps (documented in `coverage.md`): ACL XML `AccessControlPolicy` grant
+URIs (`AllUsers` / `AuthenticatedUsers`), `DeletePublicAccessBlock` /
+`PutBucketPublicAccessBlock`, and a `bucketPolicy` stored as a raw JSON string.
 
 ## How to run
 
@@ -39,16 +68,18 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 26 positive and
-negative cases and exits non-zero on failure. GitHub Actions runs the same suite
-on every push and pull request (`.github/workflows/detections.yml`).
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 29 positive and
+negative cases (including `Deny + *`, `Principal.AWS` array, and
+`authenticated-read`) and exits non-zero on failure. GitHub Actions validates the
+Sigma rules and runs the same suite on every push and pull request
+(`.github/workflows/detections.yml`).
 
 ## Evidence
 
 - `evidence/attack-timeline.csv` - S1-S5 and S1b UTC start/end.
 - `evidence/raw/cloudtrail-2026-12-07.ndjson` - 55 records from S3 (redacted).
 - `evidence/S1-summary.txt` / `evidence/S3-summary.txt` - redacted CLI evidence.
-- `evidence/kibana-discover-cloudtrail.png` - Discover on `cloudtrail-aws-*`.
+- `evidence/kibana-discover-cloudtrail.png` - Discover on the CloudTrail data.
 - `evidence/kibana-v2-public-match.png` - v2 query, public policy match = 1.
 - `evidence/kibana-v2-public-negative.png` - v2 query, public + CloudTrail principal = 0.
 - `evidence/kibana-v2-console-match.png` - v2 query, ConsoleLogin no-MFA match = 1.
@@ -72,7 +103,8 @@ on every push and pull request (`.github/workflows/detections.yml`).
 - The trail was switched to single-region and stopped after evidence capture.
   Future IAM and ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events` in the relevant home region.
-- `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard
-  notices (`\*` is intentional). CI runs with `-x attacktag -x
-  escaped_wildcard`; local `sigma check` without exclusions will show them.
-- Account ID, access keys and source IPs are redacted in indexed docs.
+- `sigma check` reports only the two intentional `escaped_wildcard` notices for
+  `\*`. CI runs `sigma check -x escaped_wildcard` and requires zero errors,
+  zero condition errors and zero remaining issues.
+- Account ID, access keys, principal IDs and source IPs are redacted in indexed
+  docs.

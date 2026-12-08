@@ -1,17 +1,20 @@
 param(
-  [string]$Elastic = "http://192.168.12.3:9200",
-  [string]$User,
-  [string]$Password
+  [string]$Elastic = $(if ($env:ELK_URL) { $env:ELK_URL } else { "http://localhost:9200" }),
+  [string]$User = $env:ELK_USER,
+  [string]$Password = $env:ELK_PASSWORD,
+  [string]$CredFile
 )
 
 $ErrorActionPreference = "Stop"
-$windowsFixtures = Join-Path (Split-Path -Parent $PSScriptRoot) "windows"
+$testsRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent $testsRoot
+$windowsFixtures = Join-Path $testsRoot "windows"
+$rulesRoot = Join-Path $repoRoot "rules"
 
-if (-not $User -or -not $Password) {
-  $cred = "D:\HyperV\cred.txt"
-  if (Test-Path $cred) {
+if ((-not $User -or -not $Password) -and $CredFile) {
+  if (Test-Path $CredFile) {
     $inElk = $false
-    foreach ($line in Get-Content $cred) {
+    foreach ($line in Get-Content $CredFile) {
       $t = $line.Trim()
       if ($t -match '^\[(.+)\]$') { $inElk = ($matches[1] -match 'ELK - Elasticsearch'); continue }
       if ($inElk -and $t -match '^user\s*[:=]\s*(.+)$') { $User = $matches[1].Trim() }
@@ -19,7 +22,9 @@ if (-not $User -or -not $Password) {
     }
   }
 }
-if (-not $User -or -not $Password) { throw "Set -User/-Password or ELK_USER/ELK_PASSWORD" }
+if (-not $User -or -not $Password) {
+  throw "Set ELK_USER/ELK_PASSWORD (or pass -CredFile) and ELK_URL if the lab is not localhost."
+}
 
 $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${User}:${Password}"))
 $headers = @{ Authorization = "Basic $auth" }
@@ -32,113 +37,235 @@ function Add-Result {
   "{0} {1}: {2}" -f ($(if ($Ok) { "PASS" } else { "FAIL" })), $Name, $Detail
 }
 
+function Add-WinlogFields {
+  param($Event)
+  if (-not $Event.PSObject.Properties["EventID"]) { return $Event }
+  $eid = [string]$Event.EventID
+  $eventData = @{}
+  foreach ($name in @("TargetUserName", "IpAddress", "LogonType", "ParentImage", "Image")) {
+    if ($Event.PSObject.Properties[$name]) {
+      $value = [string]$Event.$name
+      if ($name -eq "ParentImage" -or $name -eq "Image") { $value = $value.ToLowerInvariant() }
+      $eventData[$name] = $value
+    }
+  }
+  $Event | Add-Member -NotePropertyName "event" -NotePropertyValue @{ code = ($eid -as [int]) } -Force
+  $Event | Add-Member -NotePropertyName "winlog" -NotePropertyValue @{ event_id = $eid; event_data = $eventData } -Force
+  if ($Event.PSObject.Properties["Computer"]) {
+    $Event | Add-Member -NotePropertyName "host" -NotePropertyValue @{ name = $Event.Computer } -Force
+  }
+  return $Event
+}
+
 function Reset-Index {
   param([string]$Index, [string]$Fixture)
   try { Invoke-RestMethod -Uri "$Elastic/$Index" -Method Delete -Headers $headers | Out-Null } catch {}
+  $mapping = @{
+    settings = @{ number_of_replicas = 0 }
+    mappings = @{
+      properties = @{
+        "@timestamp" = @{ type = "date" }
+        "winlog" = @{
+          properties = @{
+            "event_id" = @{ type = "keyword" }
+            "event_data" = @{
+              properties = @{
+                "TargetUserName" = @{ type = "keyword" }
+                "IpAddress" = @{ type = "keyword" }
+                "LogonType" = @{ type = "keyword" }
+                "ParentImage" = @{ type = "keyword" }
+                "Image" = @{ type = "keyword" }
+              }
+            }
+          }
+        }
+        "host" = @{ properties = @{ "name" = @{ type = "keyword" } } }
+        "ScriptBlockText" = @{ type = "text"; analyzer = "simple" }
+        "UserPrincipalName" = @{ type = "keyword" }
+        "Location" = @{ properties = @{ "countryOrRegion" = @{ type = "keyword" } } }
+      }
+    }
+  } | ConvertTo-Json -Depth 10
+  Invoke-RestMethod -Uri "$Elastic/$Index" -Method Put -Headers $headers `
+    -ContentType "application/json" -Body $mapping | Out-Null
+
   $body = New-Object System.Text.StringBuilder
   foreach ($line in (Get-Content $Fixture | Where-Object { $_.Trim() -ne "" })) {
+    $obj = $line | ConvertFrom-Json
+    $obj = Add-WinlogFields $obj
+    $json = $obj | ConvertTo-Json -Compress -Depth 20
     [void]$body.AppendLine('{"index":{"_index":"' + $Index + '"}}')
-    [void]$body.AppendLine($line)
+    [void]$body.AppendLine($json)
   }
   $r = Invoke-RestMethod -Uri "$Elastic/_bulk?refresh=true" -Method Post -Headers $headers `
     -ContentType "application/x-ndjson" -Body $body.ToString()
   if ($r.errors) { throw "bulk index failed for $Index" }
 }
 
-function Get-MaxBucket {
-  param($Response, [string]$Agg)
-  $buckets = $Response.aggregations.$Agg.buckets
+function Get-MaxTimeBucketCount {
+  param($Response, [string]$TimeAgg, [string]$TermAgg)
+  $max = 0
+  $buckets = $Response.aggregations.$TimeAgg.buckets
   if (-not $buckets) { return 0 }
-  return ($buckets | Measure-Object doc_count -Maximum).Maximum
-}
-
-# R1: max 4625 per user
-Reset-Index "soclab-win-r1-pos" (Join-Path $windowsFixtures "R1-positive.jsonl")
-Reset-Index "soclab-win-r1-neg" (Join-Path $windowsFixtures "R1-negative.jsonl")
-$r1Body = @{
-  size = 0
-  query = @{ term = @{ EventID = 4625 } }
-  aggs = @{ users = @{ terms = @{ field = "TargetUserName.keyword"; size = 20 } } }
-} | ConvertTo-Json -Depth 10
-$r1p = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1Body
-$r1n = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1Body
-Add-Result "R1 Elastic positive" ((Get-MaxBucket $r1p "users") -ge 5) "max=$((Get-MaxBucket $r1p 'users'))"
-Add-Result "R1 Elastic negative" ((Get-MaxBucket $r1n "users") -lt 5) "max=$((Get-MaxBucket $r1n 'users'))"
-
-# R2: max keyword 4104 per host
-Reset-Index "soclab-win-r2-pos" (Join-Path $windowsFixtures "R2-positive.jsonl")
-Reset-Index "soclab-win-r2-neg" (Join-Path $windowsFixtures "R2-negative.jsonl")
-$r2Body = @{
-  size = 0
-  query = @{
-    bool = @{
-      filter = @(@{ term = @{ EventID = 4104 } })
-      should = @(
-        @{ wildcard = @{ "ScriptBlockText.keyword" = "*DownloadString*" } },
-        @{ wildcard = @{ "ScriptBlockText.keyword" = "*IEX*" } },
-        @{ wildcard = @{ "ScriptBlockText.keyword" = "*FromBase64String*" } },
-        @{ wildcard = @{ "ScriptBlockText.keyword" = "*amsiInitFailed*" } }
-      )
-      minimum_should_match = 1
+  foreach ($bucket in $buckets) {
+    $terms = $bucket.$TermAgg.buckets
+    if (-not $terms) { continue }
+    foreach ($term in $terms) {
+      if ($term.doc_count -gt $max) { $max = $term.doc_count }
     }
   }
-  aggs = @{ hosts = @{ terms = @{ field = "Computer.keyword"; size = 20 } } }
-} | ConvertTo-Json -Depth 10
-$r2p = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
-$r2n = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
-Add-Result "R2 Elastic positive" ((Get-MaxBucket $r2p "hosts") -ge 3) "max=$((Get-MaxBucket $r2p 'hosts'))"
-Add-Result "R2 Elastic negative" ((Get-MaxBucket $r2n "hosts") -lt 3) "max=$((Get-MaxBucket $r2n 'hosts'))"
+  return $max
+}
 
-# R3: EQL sequence
-function Test-R3Eql {
-  param([string]$Index)
-  $query = 'sequence by TargetUserName.keyword, IpAddress.keyword with maxspan=15m [any where EventID == 4625] with runs=5 [any where EventID == 4624 and LogonType in ("3","10")]'
-  $body = @{ query = $query; size = 10 } | ConvertTo-Json -Depth 5
-  $r = Invoke-RestMethod -Uri "$Elastic/$Index/_eql/search" -Method Post -Headers $headers -ContentType "application/json" -Body $body
-  if ($r.hits.sequences) { return ($r.hits.sequences.Count -gt 0) }
+function Test-Eql {
+  param([string]$Index, [string]$Query)
+  $body = @{ query = $Query; size = 10 } | ConvertTo-Json -Depth 5
+  $r = Invoke-RestMethod -Uri "$Elastic/$Index/_eql/search" -Method Post -Headers $headers `
+    -ContentType "application/json" -Body $body
+  if ([int]$r.hits.total.value -gt 0) { return $true }
+  if ($r.hits.sequences -and $r.hits.sequences.Count -gt 0) { return $true }
+  if ($r.hits.events -and $r.hits.events.Count -gt 0) { return $true }
   return $false
 }
-Reset-Index "soclab-win-r3-pos" (Join-Path $windowsFixtures "R3-positive.jsonl")
-Reset-Index "soclab-win-r3-neg" (Join-Path $windowsFixtures "R3-negative.jsonl")
-Add-Result "R3 Elastic positive" (Test-R3Eql "soclab-win-r3-pos") "EQL sequence"
-Add-Result "R3 Elastic negative" (-not (Test-R3Eql "soclab-win-r3-neg")) "EQL sequence"
 
-# R4: country cardinality per UPN (logic equivalent; New Terms engine not used here)
-function Test-R4 {
-  param([string]$Index)
-  $body = @{
+try {
+  $r1Rule = Get-Content (Join-Path $rulesRoot "R1.ndjson") -Raw | ConvertFrom-Json
+  $r2Rule = Get-Content (Join-Path $rulesRoot "R2.ndjson") -Raw | ConvertFrom-Json
+  $r3Rule = Get-Content (Join-Path $rulesRoot "R3.ndjson") -Raw | ConvertFrom-Json
+
+  # R1: threshold from rules/R1.ndjson, 10m time buckets.
+  Reset-Index "soclab-win-r1-pos" (Join-Path $windowsFixtures "R1-positive.jsonl")
+  Reset-Index "soclab-win-r1-neg" (Join-Path $windowsFixtures "R1-negative.jsonl")
+  Reset-Index "soclab-win-r1-window-neg" (Join-Path $windowsFixtures "R1-window-negative.jsonl")
+  $r1Body = @{
     size = 0
+    query = @{ term = @{ "winlog.event_id" = "4625" } }
     aggs = @{
-      users = @{
-        terms = @{ field = "UserPrincipalName.keyword"; size = 20 }
-        aggs = @{ countries = @{ cardinality = @{ field = "Location.countryOrRegion.keyword" } } }
+      by_time = @{
+        date_histogram = @{ field = "@timestamp"; fixed_interval = "10m" }
+        aggs = @{ users = @{ terms = @{ field = "winlog.event_data.TargetUserName"; size = 50 } } }
       }
     }
   } | ConvertTo-Json -Depth 10
-  $r = Invoke-RestMethod -Uri "$Elastic/$Index/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $body
-  foreach ($b in $r.aggregations.users.buckets) {
-    if ($b.countries.value -gt 1) { return $true }
-  }
-  return $false
-}
-Reset-Index "soclab-win-r4-pos" (Join-Path $windowsFixtures "R4-positive.jsonl")
-Reset-Index "soclab-win-r4-neg" (Join-Path $windowsFixtures "R4-negative.jsonl")
-Add-Result "R4 Elastic positive" (Test-R4 "soclab-win-r4-pos") "country cardinality >1"
-Add-Result "R4 Elastic negative" (-not (Test-R4 "soclab-win-r4-neg")) "country cardinality =1"
+  $r1p = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1Body
+  $r1n = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1Body
+  $r1w = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1-window-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1Body
+  $r1Threshold = [int]$r1Rule.threshold.value
+  Add-Result "R1 Elastic window positive" ((Get-MaxTimeBucketCount $r1p "by_time" "users") -ge $r1Threshold) "max/10m=$((Get-MaxTimeBucketCount $r1p 'by_time' 'users')) threshold=$r1Threshold"
+  Add-Result "R1 Elastic 4-failure negative" ((Get-MaxTimeBucketCount $r1n "by_time" "users") -lt $r1Threshold) "max/10m=$((Get-MaxTimeBucketCount $r1n 'by_time' 'users'))"
+  Add-Result "R1 Elastic spread negative" ((Get-MaxTimeBucketCount $r1w "by_time" "users") -lt $r1Threshold) "max/10m=$((Get-MaxTimeBucketCount $r1w 'by_time' 'users')) over 12m"
 
-# R5: EQL process-creation
-function Test-R5Eql {
-  param([string]$Index)
-  $query = 'any where EventID == 1 and (ParentImage : "*WINWORD.EXE" or ParentImage : "*EXCEL.EXE") and (Image : "*cmd.exe" or Image : "*powershell.exe" or Image : "*rundll32.exe" or Image : "*mshta.exe" or Image : "*wscript.exe" or Image : "*regsvr32.exe" or Image : "*certutil.exe" or Image : "*bitsadmin.exe")'
-  $body = @{ query = $query; size = 10 } | ConvertTo-Json -Depth 5
-  $r = Invoke-RestMethod -Uri "$Elastic/$Index/_eql/search" -Method Post -Headers $headers -ContentType "application/json" -Body $body
-  return ([int]$r.hits.total.value -gt 0)
+  # R2: threshold from rules/R2.ndjson; query the ScriptBlockText text field so
+  # script blocks longer than 256 characters are still searchable.
+  Reset-Index "soclab-win-r2-pos" (Join-Path $windowsFixtures "R2-positive.jsonl")
+  Reset-Index "soclab-win-r2-neg" (Join-Path $windowsFixtures "R2-negative.jsonl")
+  Reset-Index "soclab-win-r2-window-neg" (Join-Path $windowsFixtures "R2-window-negative.jsonl")
+  Reset-Index "soclab-win-r2-lower-pos" (Join-Path $windowsFixtures "R2-lowercase-positive.jsonl")
+  Reset-Index "soclab-win-r2-long-pos" (Join-Path $windowsFixtures "R2-long-positive.jsonl")
+  $r2Body = @{
+    size = 0
+    query = @{
+      bool = @{
+        filter = @(@{ term = @{ "winlog.event_id" = "4104" } })
+        should = @(
+          @{ match_phrase = @{ ScriptBlockText = "DownloadString" } },
+          @{ match_phrase = @{ ScriptBlockText = "IEX" } },
+          @{ match_phrase = @{ ScriptBlockText = "FromBase64String" } },
+          @{ match_phrase = @{ ScriptBlockText = "amsiInitFailed" } }
+        )
+        minimum_should_match = 1
+      }
+    }
+    aggs = @{
+      by_time = @{
+        date_histogram = @{ field = "@timestamp"; fixed_interval = "5m" }
+        aggs = @{ hosts = @{ terms = @{ field = "host.name"; size = 50 } } }
+      }
+    }
+  } | ConvertTo-Json -Depth 10
+  $r2Threshold = [int]$r2Rule.threshold.value
+  $r2p = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
+  $r2n = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
+  $r2w = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-window-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
+  $r2l = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-lower-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
+  $r2long = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2-long-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r2Body
+  Add-Result "R2 Elastic window positive" ((Get-MaxTimeBucketCount $r2p "by_time" "hosts") -ge $r2Threshold) "max/5m=$((Get-MaxTimeBucketCount $r2p 'by_time' 'hosts')) threshold=$r2Threshold"
+  Add-Result "R2 Elastic benign negative" ((Get-MaxTimeBucketCount $r2n "by_time" "hosts") -lt $r2Threshold) "max/5m=$((Get-MaxTimeBucketCount $r2n 'by_time' 'hosts'))"
+  Add-Result "R2 Elastic spread negative" ((Get-MaxTimeBucketCount $r2w "by_time" "hosts") -lt $r2Threshold) "max/5m=$((Get-MaxTimeBucketCount $r2w 'by_time' 'hosts')) over 6m"
+  Add-Result "R2 Elastic lowercase positive" ((Get-MaxTimeBucketCount $r2l "by_time" "hosts") -ge $r2Threshold) "case-insensitive query"
+  Add-Result "R2 Elastic long block positive" ((Get-MaxTimeBucketCount $r2long "by_time" "hosts") -ge $r2Threshold) "ScriptBlockText >300 chars still indexed"
+
+  # R3: run the actual EQL query from rules/R3.ndjson.
+  Reset-Index "soclab-win-r3-pos" (Join-Path $windowsFixtures "R3-positive.jsonl")
+  Reset-Index "soclab-win-r3-neg" (Join-Path $windowsFixtures "R3-negative.jsonl")
+  Reset-Index "soclab-win-r3-multiuser-neg" (Join-Path $windowsFixtures "R3-multiuser-negative.jsonl")
+  Reset-Index "soclab-win-r3-timeout-neg" (Join-Path $windowsFixtures "R3-timeout-negative.jsonl")
+  Reset-Index "soclab-win-r3-lt10-pos" (Join-Path $windowsFixtures "R3-lt10-positive.jsonl")
+  $r3Query = $r3Rule.query
+  Add-Result "R3 Elastic sequence positive" (Test-Eql "soclab-win-r3-pos" $r3Query) "EQL from rules/R3.ndjson"
+  Add-Result "R3 Elastic type-2 negative" (-not (Test-Eql "soclab-win-r3-neg" $r3Query)) "LogonType 2"
+  Add-Result "R3 Elastic multi-user negative" (-not (Test-Eql "soclab-win-r3-multiuser-neg" $r3Query)) "failures split across users/IPs"
+  Add-Result "R3 Elastic timeout negative" (-not (Test-Eql "soclab-win-r3-timeout-neg" $r3Query)) "success after maxspan"
+  Add-Result "R3 Elastic LogonType 10 positive" (Test-Eql "soclab-win-r3-lt10-pos" $r3Query) "RDP success"
+
+  # R4: ResultType 0 only; a failed login from a second country must not match.
+  Reset-Index "soclab-win-r4-pos" (Join-Path $windowsFixtures "R4-positive.jsonl")
+  Reset-Index "soclab-win-r4-neg" (Join-Path $windowsFixtures "R4-negative.jsonl")
+  Reset-Index "soclab-win-r4-failed-country-neg" (Join-Path $windowsFixtures "R4-failed-country-negative.jsonl")
+  $r4Body = @{
+    size = 0
+    query = @{ term = @{ ResultType = 0 } }
+    aggs = @{
+      users = @{
+        terms = @{ field = "UserPrincipalName"; size = 50 }
+        aggs = @{ countries = @{ cardinality = @{ field = "Location.countryOrRegion" } } }
+      }
+    }
+  } | ConvertTo-Json -Depth 10
+  $r4pos = Invoke-RestMethod -Uri "$Elastic/soclab-win-r4-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r4Body
+  function Test-R4Response {
+    param($Response)
+    foreach ($b in $Response.aggregations.users.buckets) {
+      if ($b.countries.value -gt 1) { return $true }
+    }
+    return $false
+  }
+  Add-Result "R4 Elastic country positive" (Test-R4Response $r4pos) "ResultType 0, two countries"
+  $r4neg = Invoke-RestMethod -Uri "$Elastic/soclab-win-r4-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r4Body
+  Add-Result "R4 Elastic same-country negative" (-not (Test-R4Response $r4neg)) "one country"
+  $r4failed = Invoke-RestMethod -Uri "$Elastic/soclab-win-r4-failed-country-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r4Body
+  Add-Result "R4 Elastic failed-login negative" (-not (Test-R4Response $r4failed)) "ResultType 50126 ignored"
+
+  # R5: run the EQL block from detections/elastic/rules.eql. The KQL string in
+  # rules/R5.ndjson is Kibana syntax, not Lucene/query_string syntax.
+  Reset-Index "soclab-win-r5-pos" (Join-Path $windowsFixtures "R5-positive.json")
+  Reset-Index "soclab-win-r5-neg" (Join-Path $windowsFixtures "R5-negative.json")
+  $eqlText = Get-Content (Join-Path $repoRoot "detections\elastic\rules.eql") -Raw
+  $r5EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "1".*?(?=\r?\n\r?\n//|\z)')
+  if (-not $r5EqlMatch.Success) { throw "Could not extract the R5 EQL block from detections/elastic/rules.eql" }
+  $r5Eql = $r5EqlMatch.Value.Trim()
+  Add-Result "R5 Elastic positive" (Test-Eql "soclab-win-r5-pos" $r5Eql) "EQL from detections/elastic/rules.eql"
+  Add-Result "R5 Elastic negative" (-not (Test-Eql "soclab-win-r5-neg" $r5Eql)) "explorer -> cmd"
 }
-Reset-Index "soclab-win-r5-pos" (Join-Path $windowsFixtures "R5-positive.json")
-Reset-Index "soclab-win-r5-neg" (Join-Path $windowsFixtures "R5-negative.json")
-Add-Result "R5 Elastic positive" (Test-R5Eql "soclab-win-r5-pos") "EQL process creation"
-Add-Result "R5 Elastic negative" (-not (Test-R5Eql "soclab-win-r5-neg")) "EQL process creation"
+finally {
+  # Always remove the temporary lab indices, including the extra edge-case ones.
+  try {
+    $indices = Invoke-RestMethod -Uri "$Elastic/_cat/indices/soclab-win-*?h=index&format=json" -Headers $headers
+    foreach ($i in $indices) {
+      Invoke-RestMethod -Uri "$Elastic/$($i.index)" -Method Delete -Headers $headers | Out-Null
+      Write-Output "deleted $($i.index)"
+    }
+  } catch {
+    Write-Output "no temporary soclab-win-* indices to delete"
+  }
+  try {
+    $remaining = Invoke-RestMethod -Uri "$Elastic/_cat/indices/soclab-win-*?h=index&format=json" -Headers $headers
+    Write-Output "cleanup check: remaining=$(@($remaining).Count)"
+  } catch {
+    Write-Output "cleanup check: remaining=0"
+  }
+}
 
 Write-Output "== summary =="
-Write-Output "cases=10 pass=$pass failures=$fail"
+Write-Output "cases=$($pass + $fail) pass=$pass failures=$fail"
 exit $fail

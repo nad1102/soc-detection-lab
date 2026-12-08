@@ -3,10 +3,7 @@ param(
   [string]$Sigma = $env:SIGMA_CLI
 )
 
-if (-not $Sigma) {
-  $candidate = "D:\HyperV\python-embed\Scripts\sigma.exe"
-  $Sigma = if (Test-Path $candidate) { $candidate } else { "sigma" }
-}
+if (-not $Sigma) { $Sigma = "sigma" }
 
 $ErrorActionPreference = "Continue"
 $fail = 0
@@ -14,10 +11,20 @@ $fail = 0
 Write-Output "== sigma check =="
 $ruleRoot = Join-Path (Join-Path (Join-Path $Root "detections") "sigma") "cloud"
 $fixtureRoot = Join-Path (Join-Path $Root "tests") "fixtures"
-$checkOut = & $Sigma check -x attacktag -x escaped_wildcard $ruleRoot 2>&1
+# The only intentional validator exclusion is the escaped wildcard: '\*' is a
+# literal principal, not a Sigma wildcard. ATT&CK tags must be valid.
+$checkOut = & $Sigma check -x escaped_wildcard $ruleRoot 2>&1
 $checkCode = $LASTEXITCODE
 $checkOut | ForEach-Object { $_ }
-if ($checkCode -ne 0) { $fail++ }
+$checkText = $checkOut -join "`n"
+$checkSummary = [regex]::Match($checkText, 'Found (\d+) errors, (\d+) condition errors and (\d+) issues')
+if ($checkCode -ne 0 -or -not $checkSummary.Success -or
+    [int]$checkSummary.Groups[1].Value -ne 0 -or
+    [int]$checkSummary.Groups[2].Value -ne 0 -or
+    [int]$checkSummary.Groups[3].Value -ne 0) {
+  Write-Output "FAIL sigma check (exit=$checkCode)"
+  $fail++
+}
 
 $cases = @(
   @{ rule = "aws_iam_admin_policy_attached.yml"; events = "attach-user-policy.json"; expect = $true; note = "admin policy real" },
@@ -37,10 +44,13 @@ $cases = @(
   @{ rule = "aws_cloudtrail_updated.yml"; events = "update-trail-failed.json"; expect = $false; note = "failed update trail negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public.json"; expect = $true; note = "public policy real" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-aws.json"; expect = $true; note = "public AWS principal synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-aws-array.json"; expect = $true; note = "public AWS principal array synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy.json"; expect = $false; note = "trail policy negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-failed.json"; expect = $false; note = "failed public policy negative" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-deny-wildcard.json"; expect = $false; note = "Deny + wildcard negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-public.json"; expect = $true; note = "public ACL synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-public-rw.json"; expect = $true; note = "public-read-write ACL synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-authenticated-read.json"; expect = $true; note = "authenticated-read ACL synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-private.json"; expect = $false; note = "private ACL negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-no-mfa.json"; expect = $true; note = "no MFA synthetic" },
@@ -53,12 +63,15 @@ foreach ($c in $cases) {
   $rule = Join-Path $ruleRoot $c.rule
   $ev = Join-Path $fixtureRoot $c.events
   $out = & $Sigma match $rule --events $ev --product aws --service cloudtrail 2>&1
+  $code = $LASTEXITCODE
   $text = $out -join " "
   $m = [regex]::Match($text, '(\d+) match(?:es)? of (\d+) rule')
-  $count = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
-  $ok = (($count -ge 1) -eq $c.expect)
+  $count = if ($m.Success) { [int]$m.Groups[1].Value } else { -1 }
+  $valid = ($code -eq 0 -and $m.Success)
+  $ok = ($valid -and (($count -ge 1) -eq $c.expect))
   if ($ok) { $pass++ } else { $fail++ }
-  "{0} {1} vs {2}: matches={3} expected={4} ({5})" -f ($(if($ok){"PASS"}else{"FAIL"})), $c.rule, $c.events, $count, $c.expect, $c.note
+  $detail = if (-not $valid) { "sigma match invalid (exit=$code, parsed=$($m.Success))" } else { "matches=$count expected=$($c.expect)" }
+  "{0} {1} vs {2}: {3} ({4})" -f ($(if($ok){"PASS"}else{"FAIL"})), $c.rule, $c.events, $detail, $c.note
 }
 
 Write-Output "== summary =="

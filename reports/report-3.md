@@ -10,7 +10,7 @@
 ## 2. Volume
 | Metric | Value |
 |---|---:|
-| Events in window (02:00–02:56Z) | 5,656 |
+| Events in window (02:00–02:56Z) | 5,654 |
 | 4625 | 162 |
 | 4104 | 530 |
 | 4698 | 6 |
@@ -26,10 +26,11 @@
 | R4 | 0 new | 0 | audit unavailable (Basic license) |
 
 ## 4. Traces
-- 10 alerts traced (4×R1, 3×R3, 2×R2, 1×R4); each ±5 min window.
+- 10 alerts traced (4×R1, 3×R3, 2×R2, 1×R4); each ≥5 min window.
 - R1 min 303 events / avg 949; R2 min 606 / avg 996; R3 2,000; R4 fixture 2.
 
 ## 5. Limitations
-- No RDP LogonType 10 in automated test; R3 validated with type 3.
+- No RDP LogonType 10 in automated test; R3 validated with type 3 and a
+  separate LogonType 10 fixture.
 - ES audit logging is not available on the Basic license (audit disabled).
 - R4 public telemetry is only 5 events; fixture is synthetic.

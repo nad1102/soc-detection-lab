@@ -1,7 +1,11 @@
-title: SOCLAB R1 - Brute force 5x4625 per user
+title: SOCLAB R1 - Failed logon base event
 id: 1d4ca631-34da-443e-a185-02c650a1192c
+name: soclab_r1_failed_logon
 status: experimental
-description: Five failed logons for the same TargetUserName within 10 minutes.
+description: >-
+  Base Sigma rule for failed Windows logons (4625). The 5-per-user / 10-minute
+  threshold is expressed as a Sigma 2.0 event_count correlation in
+  `correlations.yml` and as an Elastic threshold rule in `rules/R1.ndjson`.
 references:
   - https://attack.mitre.org/techniques/T1110/001/
 author: SOC lab
@@ -12,8 +16,7 @@ logsource:
 detection:
   selection:
     EventID: 4625
-  condition: selection | count() by TargetUserName >= 5
-  timeframe: 10m
+  condition: selection
 fields:
   - TargetUserName
   - IpAddress
@@ -22,5 +25,5 @@ falsepositives:
   - User mistyping a password repeatedly
 level: medium
 tags:
-  - attack.credential_access
+  - attack.credential-access
   - attack.t1110.001

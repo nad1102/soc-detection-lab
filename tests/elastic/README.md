@@ -5,21 +5,33 @@ against JSON fixtures. They are **not** part of GitHub Actions because CI has no
 ELK instance.
 
 ```powershell
+$env:ELK_URL = "http://localhost:9200"
+$env:ELK_USER = "elastic"
+$env:ELK_PASSWORD = "..."
 pwsh -File tests\elastic\run-elastic-tests.ps1
 ```
 
-Credentials are read from `D:\HyperV\cred.txt` if `-User/-Password` are not
-provided. The script creates `soclab-win-*` test indices, bulk-loads the Windows
-fixtures, runs the queries, and prints PASS/FAIL.
+`-Elastic`, `-User` and `-Password` override the environment variables. The
+script has no hard-coded credential path; `-CredFile <path>` is optional and
+reads the `[ELK - Elasticsearch]` section of a local credentials file. The script
+creates `soclab-win-*` indices with `number_of_replicas: 0`, bulk-loads the
+fixtures, runs the queries, prints PASS/FAIL, and deletes every temporary index
+in a `finally` block.
 
-Coverage:
+Coverage (18 cases):
 
-- R1: Elastic terms aggregation over 4625 per user.
-- R2: Elastic bool/wildcard query over 4104 keywords per host.
-- R3: Elastic EQL sequence (5×4625 → 4624 type 3/10, 15m).
-- R4: Elastic cardinality of country per UPN. This is a **logic equivalent**,
-  not the Kibana New Terms rule engine; the New Terms rule itself was evaluated
-  manually in the lab.
-- R5: Elastic EQL process-creation query.
+- R1: 10-minute buckets over 4625 per user; positive, 4-failure negative, and a
+  5-failure fixture spread over 12 minutes.
+- R2: 5-minute buckets over 4104 keyword blocks per host, querying the
+  `ScriptBlockText` text field (not a 256-byte keyword cap); uppercase,
+  lowercase, spread-over-6-minutes negative, and a >300-character script block.
+- R3: the actual EQL string from `rules/R3.ndjson`; positive, LogonType 2
+  negative, multi-user/multi-IP negative, success-after-maxspan negative, and
+  LogonType 10 positive.
+- R4: `ResultType: 0` filter + country cardinality per UPN. This is a **logic
+  equivalent**, not the Kibana New Terms rule engine; the New Terms rule itself
+  was evaluated manually in the lab. A second country seen only in a failed
+  login (`ResultType: 50126`) must not match.
+- R5: the EQL block from `detections/elastic/rules.eql`.
 
-Expected: `cases=10 pass=10 failures=0`.
+Expected: `cases=18 pass=18 failures=0` and `cleanup check: remaining=0`.

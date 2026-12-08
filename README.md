@@ -1,15 +1,21 @@
-# SOC Detection Lab â€” Elastic 8.17
+# SOC Detection Lab — Elastic 8.17
 
-Lab-only detection engineering: 5 rules, 8 hunting queries, a scripted campaign,
-alert tuning, and 10 end-to-end traces on a Windows 10 VM + Docker ELK 8.17.
+Lab-only detection engineering: 5 Windows scenarios, 6 AWS CloudTrail rules,
+8 hunting queries, a scripted campaign, alert tuning, and 10 end-to-end traces on
+a Windows 10 VM + Docker ELK 8.17.
 
-```
+```text
 soc-detection-lab/
-â”œâ”€ README.md Â· portfolio-summary.md
-â”œâ”€ detections/sigma/R1..R5.yml Â· kql/queries.kql Â· elastic/rules.eql Â· mapping.md
-â”œâ”€ rules/R1..R5.ndjson
-â”œâ”€ screenshots/scenario-1..5/ (s3/s4 partial)
-â””â”€ reports/report-3.md Â· report-template.md
+├─ README.md · portfolio-summary.md
+├─ detections/
+│  ├─ sigma/R1..R5.yml · sigma/correlations.yml
+│  ├─ kql/queries.kql · elastic/rules.eql · mapping.md
+├─ rules/R1..R5.ndjson
+├─ screenshots/scenario-1..5/ (s3/s4 partial)
+├─ reports/report-3.md · report-template.md · case-study-windows-01.md
+├─ tests/windows/ · tests/run-windows-tests.ps1
+├─ tests/elastic/ · tests/elastic/run-elastic-tests.ps1
+└─ cloud-aws/ (6 Sigma rules, 29 tests, scripts, evidence, case study)
 ```
 
 Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
@@ -24,73 +30,89 @@ sets** (dataset-based validation); images were not renamed or recompressed.
 
 ## What I built
 
+### Windows lab (5 rules)
+
 | Rule | ID | Type | Severity | Logic |
 |---|---|---|---|---|
-| R1 | `1d4ca631-34da-443e-a185-02c650a1192c` | threshold | medium | 5Ã—4625 per user / 10m |
+| R1 | `1d4ca631-34da-443e-a185-02c650a1192c` | threshold | medium | 5×4625 per user / 10m |
 | R2 | `d4b7e2a1-6c58-4f91-8a3d-2e7b5c9f1a46` | threshold | high | 3 keyword blocks per host / 5m |
-| R3 | `22e587a8-3dd9-4b45-8d88-85888ab6dc49` | EQL | medium | 5Ã—4625 â†’ 4624 type 3/10, user+IP, 15m |
+| R3 | `22e587a8-3dd9-4b45-8d88-85888ab6dc49` | EQL | medium | 5×4625 → 4624 type 3/10, user+IP, 15m |
 | R4 | `c7e2a4d9-6b31-4f58-9a0d-3e5b7c1f8d26` | New Terms | medium | new (UPN, country) success, 30d |
-| R5 | `5c1f0a72-9d34-4b7e-8a61-2f0c3d9b7e14` | query | high | Office parent â†’ shell/LOLBin |
+| R5 | `5c1f0a72-9d34-4b7e-8a61-2f0c3d9b7e14` | query | high | Office parent → shell/LOLBin |
+
+R1 and R2 are base Sigma rules plus Sigma 2.0 `event_count` correlations in
+`detections/sigma/correlations.yml`; the same thresholds are implemented as
+Elastic rules in `rules/R1.ndjson` and `rules/R2.ndjson`. R3's ordered sequence
+is Elastic EQL because Sigma has no portable ordered-sequence primitive.
+
+### Cloud lab (6 rules)
+
+ConsoleLogin without MFA, IAM access key created, AdministratorAccess attached,
+CloudTrail stopped/deleted, CloudTrail updated, and public S3 bucket policy/ACL.
+See `cloud-aws/README.md`.
 
 ## How I tested
 
-Windows 10 VM with Sysmon, Security audit, PowerShell 4104 â†’ Winlogbeat â†’ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture, 4 EVTX 2 R5 pairs.
-- Q1 4625=220 Â· Q2 4104kw=79 Â· Q3 4624/LT10=6 Â· Q4 4648=503 Â· Q5 masq=1 Â· Q6 4698=19 Â· Q7 4/2 Â· Q8 1/1.
+Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat →
+Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
+4 EVTX 2 R5 pairs.
+
+- Q1 4625=220 · Q2 4104kw=79 · Q3 4624/LT10=6 · Q4 4648=503 · Q5 masq=1 · Q6 4698=19 · Q7 4/2 · Q8 1/1.
 - R3: 3 clusters of 5 failures + 1 success (type 3); R2: 3-block clusters.
 - Query result counts measured 2026-12-05, after the campaign dataset.
 - Screenshots for scenario 3 and 4 are a partial set (dataset-based validation).
 
 ## What happened
 
-- Campaign: **5,654 events â†’ 68 alerts** (R1 20, R2 48) = **8.5:1**.
-- Tuning: R2 **48 â†’ 14** on the same 24h data; R3 **0 â†’ 4 sequences** after LogonType 3.
+- Campaign: **5,654 events → 68 alerts** (R1 20, R2 48) = **8.5:1**.
+- Tuning: R2 **48 → 14** on the same 24h data; R3 **0 → 4 sequences** after LogonType 3.
 - R3 caught the success **2.109 s** after the last failure in a clean run, and
   **637.58 s** in the run where Windows lockout policy intervened. Both runs are
   kept in the index.
-- Traces: 10 alerts end-to-end (4Ã—R1, 3Ã—R3, 2Ã—R2, 1Ã—R4).
+- Traces: 10 alerts end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
 
 ## Tests
 
 ```powershell
-# Windows rules: R1-R5 logic fixtures
+# Windows rules: JSON logic + sliding-window edge cases (19 cases)
 pwsh -File tests\run-windows-tests.ps1
 
-# Cloud rules: 6 CloudTrail rules, 26 positive/negative cases
+# Cloud rules: 6 CloudTrail rules, 29 positive/negative cases
 pwsh -File cloud-aws\tests\run-tests.ps1
 
-# Optional: run Windows rules against the live ELK lab (not CI)
+# Optional: run Windows rules against the live ELK lab (18 cases, not CI)
 pwsh -File tests\elastic\run-elastic-tests.ps1
 ```
 
-The Windows JSON suite covers R1/R2 thresholds, the R3 fail-then-success
-sequence, the R4 first-seen-country logic and the R5 process-creation rule
-(10/10 cases). The live ELK suite runs the same logic as Elastic queries/EQL
-(10/10 cases; R4 is a cardinality equivalent, not the New Terms engine). The
-cloud suite covers six CloudTrail rules (26/26 cases). GitHub Actions runs the
-JSON suites on every push and pull request.
+The Windows JSON suite covers R1/R2 sliding windows (including >window
+negatives and lowercase R2 keywords), the R3 multi-user/multi-IP/timeout/LogonType
+10 cases, the R4 first-seen-country logic and the R5 process-creation rule
+(19/19 cases). The live ELK suite executes the same queries/EQL against Elastic
+(18/18 cases; R4 is a cardinality equivalent, not the New Terms engine; R3 and R5
+read their EQL from the rule files). The cloud suite covers six CloudTrail rules
+(29/29 cases). GitHub Actions validates both Sigma directories and runs the JSON
+suites on every push and pull request.
 
 ## What I can do for you
 
 - Build and tune Elastic detections from Sigma, with suppression/threshold decisions documented.
 - Run purple-team validation and explain every alert (10 traced end-to-end).
-- Reduce alert fatigue without losing coverage: R2 48 â†’ 14, R3 0 â†’ 4 with type-3 coverage.
-- Map Sigma â†’ KQL/EQL, document gaps, and write reproducible lab reports.
-  The `KQL` file is **Kibana Query Language** against Elastic; the Sentinel/Log
-  Analytics translations were not executed (no Sentinel workspace in this lab).
+- Reduce alert fatigue without losing coverage: R2 48 → 14, R3 0 → 4 with type-3 coverage.
+- Map Sigma → KQL/EQL, document gaps, and write reproducible lab reports.
 
 ## Limitations
 
-- KQL is a translation of the Sigma rules and was tested against the same events in Elastic; it has **not** been executed in Microsoft Sentinel / Log Analytics (no tenant available).
+- The probe/query files use **Kibana Query Language** against Elastic. The
+  Sigma→Sentinel KQL translations are documentation only and were **not
+  executed** in Microsoft Sentinel / Log Analytics (no workspace in this lab).
 - Atomic Red Team executor is broken in this lab (`Access is denied`); the Windows
   rule logic is covered by JSON fixtures, but live emulation was manual.
 - No licensed Office on the host; scenario 4 uses public telemetry.
 - Elastic audit logging is unavailable on the Basic license and is disabled.
 - Scenario 3/4 screenshots are a partial set (2 of 5 each).
-- R4 fixture is synthetic; R1/R2 windows have â‰¥15 events, R4 fixture trace has 2.
-- The `KQL` queries are **Kibana Query Language** run on Elastic 8.17. The
-  Sigmaâ†’Sentinel KQL translations are documentation only and were **not executed**
-  on Microsoft Sentinel / Log Analytics (no workspace available).
-
+- R4 fixture is synthetic; R4's Elastic execution test uses country cardinality,
+  not the Kibana New Terms engine.
+- R1/R2 windows have ≥15 events, R4 fixture trace has 2.
 
 ## Cloud lab
 

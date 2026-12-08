@@ -9,8 +9,8 @@ sequence by winlog.event_data.TargetUserName, winlog.event_data.IpAddress
 // R2 - PowerShell 4104 keyword blocks (threshold 3 per host / 5m is done in
 // the alerting layer; this is the raw event filter)
 any where winlog.event_id == "4104" and
-  (message : "DownloadString" or message : "IEX" or
-   message : "FromBase64String" or message : "amsiInitFailed")
+  (message : "*DownloadString*" or message : "*IEX*" or
+   message : "*FromBase64String*" or message : "*amsiInitFailed*")
 
 // R5 - Office parent spawning a shell/LOLBin
 any where winlog.event_id == "1" and

@@ -1,11 +1,12 @@
-title: SOCLAB R3 - 5 failed logons then successful logon (EQL sequence)
+title: SOCLAB R3 - Failed logon base event (sequence in EQL)
 id: 22e587a8-3dd9-4b45-8d88-85888ab6dc49
+name: soclab_r3_failed_logon
 status: experimental
 description: >-
-  Five failed logons for the same user and source IP followed by a successful
-  network (LogonType 3) or RDP (LogonType 10) logon within 15 minutes.
-  Sigma cannot express this sequence natively; the detection is implemented
-  as an Elastic EQL sequence (see detections/elastic/rules.eql).
+  Base Sigma rule for the failed-logon leg of R3 (EventID 4625). Sigma cannot
+  express "5 failures followed by a success" in a portable way, so the ordered
+  sequence is implemented as an Elastic EQL rule in `detections/elastic/rules.eql`
+  and `rules/R3.ndjson` (5 failures then 4624 LogonType 3/10 within 15m).
 references:
   - https://attack.mitre.org/techniques/T1110/001/
 author: SOC lab
@@ -14,15 +15,9 @@ logsource:
   product: windows
   service: security
 detection:
-  failed:
+  selection:
     EventID: 4625
-  success:
-    EventID: 4624
-    LogonType:
-      - 3
-      - 10
-  condition: failed | count() by TargetUserName, IpAddress >= 5
-  timeframe: 15m
+  condition: selection
 fields:
   - TargetUserName
   - IpAddress
@@ -31,8 +26,9 @@ falsepositives:
   - User retrying a password and then succeeding
 level: medium
 tags:
-  - attack.credential_access
+  - attack.credential-access
   - attack.t1110.001
-# NOTE: correlation with the success leg is done in EQL:
+# The success leg is intentionally not a Sigma selection: the sequence
+# correlation lives in EQL:
 #   sequence by TargetUserName, IpAddress with maxspan=15m
 #     [4625] with runs=5 [4624 and LogonType in ("3","10")]

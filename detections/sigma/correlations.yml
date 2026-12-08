@@ -1,0 +1,43 @@
+title: SOCLAB R1 - 5 failed logons per user in 10 minutes
+id: 0d6f6f0e-4f1e-4b7a-9d3e-6a2c1b8f7a01
+status: experimental
+description: >-
+  Sigma 2.0 event_count correlation: five failed logons for the same
+  TargetUserName within 10 minutes.
+author: SOC lab
+date: 2026-12-05
+correlation:
+  type: event_count
+  rules:
+    - soclab_r1_failed_logon
+  group-by:
+    - TargetUserName
+  timespan: 10m
+  condition:
+    gte: 5
+level: medium
+tags:
+  - attack.credential-access
+  - attack.t1110.001
+---
+title: SOCLAB R2 - 3 PowerShell keyword blocks per host in 5 minutes
+id: 0d6f6f0e-4f1e-4b7a-9d3e-6a2c1b8f7a02
+status: experimental
+description: >-
+  Sigma 2.0 event_count correlation: three PowerShell 4104 script blocks with
+  download/obfuscation keywords for the same Computer within 5 minutes.
+author: SOC lab
+date: 2026-12-05
+correlation:
+  type: event_count
+  rules:
+    - soclab_r2_ps_keyword
+  group-by:
+    - Computer
+  timespan: 5m
+  condition:
+    gte: 3
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001

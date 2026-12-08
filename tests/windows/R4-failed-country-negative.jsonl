@@ -1,0 +1,2 @@
+{"ResultType":0,"UserPrincipalName":"frank@example.test","Location":{"countryOrRegion":"VN"},"IPAddress":"203.0.113.11","AppDisplayName":"Office 365","@timestamp":"2026-12-08T00:00:00Z"}
+{"ResultType":50126,"UserPrincipalName":"frank@example.test","Location":{"countryOrRegion":"JP"},"IPAddress":"198.51.100.21","AppDisplayName":"Office 365","@timestamp":"2026-12-08T01:00:00Z"}

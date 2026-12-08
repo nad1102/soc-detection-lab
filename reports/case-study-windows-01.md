@@ -54,12 +54,14 @@ Office add-in that launches a helper would still need triage.
 - Campaign: 5,654 events -> 68 alerts; R2 tuned 48 -> 14 on the same data.
 - R3: 0 -> 4 sequences after accepting LogonType 3.
 - Clean takeover gap 2.109 s; lockout gap 637.58 s.
-- Evidence: screenshots per scenario, three Tier 1 reports, and a timeline
-  template that another analyst can reuse.
+- Evidence: screenshots per scenario, this case study, and `report-3.md`; the
+  other two Tier 1 reports live in the separate
+  `soc-investigation-reports-lab` repository.
 
 ## What I would do next
 
-- Add automated positive/negative fixtures for every Windows rule, not only the
-  cloud rules.
-- Move the R3 sequence into a CI-tested EQL file with a fixed event fixture.
+- Move the R3/R5 EQL strings into a CI-tested fixture runner; the live Elastic
+  suite currently requires the lab cluster.
 - Add a second negative sample for R5 from a signed Office add-in.
+- Replace the R4 cardinality test with the New Terms engine once a tenant with
+  enough sign-in history is available.

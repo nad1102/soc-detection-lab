@@ -10,7 +10,7 @@ Elastic `cloudtrail-aws-2026.12`.
 
 Five rules were validated with real events, and one with a real fixture plus an
 ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 26 cases. A false positive in the S3 public policy rule was found
+suite has 29 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -65,10 +65,12 @@ are redacted.
 ## Tuning notes
 
 - The S3 rule originally used `Principal: '*'`; in Sigma `*` is a wildcard, so it
-  matched the CloudTrail service-principal policy too. Fixed with
-  `Principal|re: '^\*$'` and an explicit `PutBucketAcl` selection.
-- Added negative tests for the CloudTrail service-principal policy and for a
-  private ACL.
+  matched the CloudTrail service-principal policy too. Fixed with a literal
+  `requestParameters.bucketPolicy.Statement.Principal: '\*'`, an
+  `Effect: Allow` requirement, and an explicit `PutBucketAcl` selection.
+- Added negative tests for the CloudTrail service-principal policy, a private
+  ACL, and a `Deny` statement with a wildcard principal; added positives for a
+  `Principal.AWS` array and `authenticated-read`.
 - Added `errorCode|exists: true` filters so failed API calls do not alert.
 - Split `UpdateTrail` out of the high-severity StopLogging/DeleteTrail rule.
 - No false-positive rate is claimed: the dataset is too small. The known S3
@@ -86,9 +88,13 @@ are redacted.
   future indices.
 - The trail is single-region and stopped after capture; future IAM/ConsoleLogin
   global events must be queried in the relevant home region.
-- `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard
-  notices; CI suppresses those two validators intentionally because the tags are
-  ATT&CK-correct and `\*` is a literal.
+- `sigma check` 4.1.2 reports only the two intentional `escaped_wildcard`
+  notices for `\*`; the ATT&CK tags are valid against ATT&CK 20.1
+  (`T1685.002` replaced the older `T1562.008`). CI excludes only
+  `escaped_wildcard` and requires zero remaining issues.
+- The S3 rule does not parse ACL XML `AccessControlPolicy` grant URIs,
+  `DeletePublicAccessBlock` / `PutBucketPublicAccessBlock`, or a bucket policy
+  stored as a raw JSON string.
 - No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned

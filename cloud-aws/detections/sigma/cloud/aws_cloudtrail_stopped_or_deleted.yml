@@ -3,12 +3,12 @@ id: 77d214dc-5717-4527-9235-b4e7bf220800
 status: experimental
 description: CloudTrail StopLogging or DeleteTrail, a defense-evasion action that reduces audit visibility.
 references:
-  - https://attack.mitre.org/techniques/T1562/008/
+  - https://attack.mitre.org/techniques/T1685/002/
 author: SOC lab
 date: 2026-12-07
 tags:
-  - attack.defense_evasion
-  - attack.t1562.008
+  - attack.defense-impairment
+  - attack.t1685.002
 logsource:
   product: aws
   service: cloudtrail
@@ -25,3 +25,4 @@ falsepositives:
   - Approved decommissioning of a trail
   - Temporary logging pause during an approved maintenance window
 level: high
+

@@ -10,10 +10,8 @@ date: 2026-12-05
 logsource:
   product: windows
   category: process_creation
-  service: sysmon
 detection:
   parent:
-    EventID: 1
     ParentImage|endswith:
       - '\WINWORD.EXE'
       - '\EXCEL.EXE'

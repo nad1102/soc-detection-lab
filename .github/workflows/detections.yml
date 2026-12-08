@@ -23,6 +23,12 @@ jobs:
       - name: Install sigma-cli
         run: pip install sigma-cli
 
+      - name: Validate Windows Sigma rules
+        shell: pwsh
+        run: |
+          sigma check detections/sigma
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Run cloud detection tests
         shell: pwsh
         run: ./cloud-aws/tests/run-tests.ps1
@@ -31,7 +37,7 @@ jobs:
         shell: pwsh
         run: ./tests/run-windows-tests.ps1
 
-      - name: Secret pattern scan
+      - name: Secret pattern scan (history)
         shell: bash
         run: |
           if git grep -n -I -E "AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|SecretAccessKey|aws_secret_access_key" $(git rev-list --all) -- . ':(exclude).github/workflows/*'; then
@@ -39,4 +45,14 @@ jobs:
             exit 1
           else
             echo "no secret patterns in history"
+          fi
+
+      - name: Secret pattern scan (HEAD: AIDA/AROA)
+        shell: bash
+        run: |
+          if git grep -n -I -E "AIDA[0-9A-Z]{16}|AROA[0-9A-Z]{16}" HEAD -- . ':(exclude).github/workflows/*'; then
+            echo "AWS principal ID pattern found in HEAD"
+            exit 1
+          else
+            echo "no AIDA/AROA patterns in HEAD"
           fi

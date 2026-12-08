@@ -1,9 +1,9 @@
 param(
   [Parameter(Mandatory = $true)][string]$File,
-  [string]$Elastic = "http://192.168.12.3:9200",
+  [string]$Elastic = $(if ($env:ELK_URL) { $env:ELK_URL } else { "http://localhost:9200" }),
   [string]$Index = "cloudtrail-aws-2026.12-v2",
-  [string]$User = "elastic",
-  [string]$Password
+  [string]$User = $(if ($env:ELK_USER) { $env:ELK_USER } else { "elastic" }),
+  [string]$Password = $env:ELK_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +17,35 @@ if (-not $Password) {
 
 $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${User}:${Password}"))
 $headers = @{ Authorization = "Basic $auth" }
+
+# CloudTrail bucketPolicy is polymorphic (object or string). If the target index
+# does not exist yet, create it with bucketPolicy as `flattened`; otherwise the
+# first mixed document aborts the bulk.
+$indexExists = $true
+try {
+  Invoke-RestMethod -Uri "$Elastic/$Index" -Headers $headers | Out-Null
+} catch {
+  if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+    $indexExists = $false
+  } else {
+    throw
+  }
+}
+if (-not $indexExists) {
+  $mapping = @{
+    mappings = @{
+      properties = @{
+        requestParameters = @{
+          properties = @{ bucketPolicy = @{ type = "flattened" } }
+        }
+      }
+    }
+  } | ConvertTo-Json -Depth 10
+  Invoke-RestMethod -Uri "$Elastic/$Index" -Method Put -Headers $headers `
+    -ContentType "application/json" -Body $mapping | Out-Null
+  Write-Host "created index $Index with bucketPolicy=flattened"
+}
+
 $lines = @(Get-Content $File | Where-Object { $_.Trim() -ne "" })
 $count = 0
 
@@ -31,7 +60,7 @@ for ($i = 0; $i -lt $lines.Count; $i += 500) {
   $response = Invoke-RestMethod -Uri "$Elastic/_bulk?refresh=false" `
     -Method Post -Headers $headers -ContentType "application/x-ndjson" -Body $body
   if ($response.errors) {
-    $firstError = $response.items | Select-Object -First 1 | ConvertTo-Json -Compress -Depth 8
+    $firstError = $response.items | Where-Object { $_.index.error } | Select-Object -First 1 | ConvertTo-Json -Compress -Depth 8
     throw "Bulk ingest reported errors: $firstError"
   }
   $count += $chunk.Count
