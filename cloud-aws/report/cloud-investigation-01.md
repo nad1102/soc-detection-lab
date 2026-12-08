@@ -31,7 +31,7 @@ during review and fixed before commit.
 | **Raw total** | **96** |
 | **Unique by eventID / indexed** | **85** |
 | Duplicates removed | 11 |
-| Fixed main index | 85 (`cloudtrail-aws-2026.12-main`, bucketPolicy flattened) |
+| Fixed main index | 87 (`cloudtrail-aws-2026.12-main`, bucketPolicy flattened) |
 | v2 validation index | 87 (85 reindexed + S3 replay + ConsoleLogin replay) |
 
 The raw S3 NDJSON is a partial snapshot ending at 16:12:36; S2-S5 and S1b are
@@ -80,7 +80,7 @@ are redacted.
   home region for this account.
 - The original snapshot dropped `requestParameters.bucketPolicy` because of a
   mapping conflict (object vs string). The fixed main index
-  `cloudtrail-aws-2026.12-main` (85 docs, alias `cloudtrail-aws-main`) maps it as
+  `cloudtrail-aws-2026.12-main` (87 docs, alias `cloudtrail-aws-main`) maps it as
   `flattened`; the validation index v2 (87 docs) also maps it and contains the
   S3/ConsoleLogin replays. The `cloudtrail-aws` template keeps the mapping for
   future indices.

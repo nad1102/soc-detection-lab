@@ -29,8 +29,9 @@ estimated.
   real-event fixture plus an exact Sigma-to-Elastic converted query.
 - Windows rules: 10/10 JSON logic fixtures and 10/10 live Elastic queries/EQL
   (R4 uses a cardinality equivalent, not the New Terms engine).
-- Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`; main
-  index 85 docs, validation index v2 87 docs; alias `cloudtrail-aws-current`.
+- Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`;
+  snapshot 85 docs, fixed main 87 docs, validation v2 87 docs; aliases
+  `cloudtrail-aws-main` and `cloudtrail-aws-current`.
 - The S3 rule first matched the CloudTrail service principal because `*` is a
   Sigma wildcard; fixed and covered by a negative test.
 - GitHub Actions runs both the Windows and cloud suites.
@@ -46,7 +47,7 @@ estimated.
 - Atomic executor broken; Windows rule logic is covered by JSON fixtures, live
   emulation was manual.
 - The original cloud snapshot lacks the `bucketPolicy` mapping; use
-  `cloudtrail-aws-main` (fixed 85-doc index) or `cloudtrail-aws-current` (v2)
+  `cloudtrail-aws-main` (fixed 87-doc index) or `cloudtrail-aws-current` (v2)
   for S3 policy queries.
 - Cloud helper scripts create/delete real AWS resources; review before using
   `-Execute`.

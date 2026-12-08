@@ -12,7 +12,7 @@ real fixtures, synthetic edge cases and Elastic.
   events in `us-east-1`), then switched to **single-region** after capture.
   Logging was stopped after evidence export.
 - Elastic 8.17 snapshot `cloudtrail-aws-2026.12` (85 docs, immutable original
-  ingest); fixed main `cloudtrail-aws-2026.12-main` (85 docs) with
+  ingest); fixed main `cloudtrail-aws-2026.12-main` (87 docs) with
   `bucketPolicy` mapped as `flattened`.
 - Validation index `cloudtrail-aws-2026.12-v2` (87 docs: 85 + S3 replay +
   ConsoleLogin replay).
@@ -66,7 +66,7 @@ on every push and pull request (`.github/workflows/detections.yml`).
   trail home region for console sign-in events in this account.
 - The original snapshot `cloudtrail-aws-2026.12` dropped `bucketPolicy` because
   of a mapping conflict. The fixed main index `cloudtrail-aws-2026.12-main`
-  (85 docs) and validation v2 (87 docs) both map it as `flattened`. Use the
+  (87 docs) and validation v2 (87 docs) both map it as `flattened`. Use the
   `cloudtrail-aws-main` alias for the fixed main, or `cloudtrail-aws-current`
   for the replay validation index.
 - The trail was switched to single-region and stopped after evidence capture.
