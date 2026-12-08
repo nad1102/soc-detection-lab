@@ -10,7 +10,7 @@ Elastic `cloudtrail-aws-2026.12`.
 
 Five rules were validated with real events, and one with a real fixture plus an
 ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 37 cases. A false positive in the S3 public policy rule was found
+suite has 38 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -69,7 +69,7 @@ are redacted.
   `requestParameters.bucketPolicy.Statement.Principal: '\*'`, an
   `Effect: Allow` requirement, and an explicit `PutBucketAcl` selection.
 - Added negative tests for the CloudTrail service-principal policy, a private
-  ACL, a `Deny` statement with a wildcard principal, a disabled public-access
+  ACL, a `Deny` statement with a wildcard principal, an enabled public-access
   block, and failed calls; added positives for a `Principal.AWS` array,
   `authenticated-read`, ACL XML `AllUsers` / `AuthenticatedUsers`,
   `DeletePublicAccessBlock`, a disabled `PutBucketPublicAccessBlock`, and a raw
@@ -94,12 +94,19 @@ are redacted.
   future indices.
 - The trail is single-region and stopped after capture; future IAM/ConsoleLogin
   global events must be queried in the relevant home region.
-- `sigma check` 4.1.2 reports only the two intentional `escaped_wildcard`
-  notices for `\*`; the ATT&CK tags are valid against ATT&CK 20.1
-  (`T1685.002` replaced the older `T1562.008`). CI excludes only
-  `escaped_wildcard` and requires zero remaining issues.
-- The raw-string S3 policy branch is best-effort: a mixed Allow + Deny policy
-  with a wildcard principal can still alert and needs triage.
+- `sigma check` 4.1.2 reports only the three intentional `escaped_wildcard`
+  notices for `\*` (two parsed-object branches + the raw-string literal); the
+  ATT&CK tags are valid against ATT&CK 20.1 (`T1685.002` replaced the older
+  `T1562.008`). CI excludes only `escaped_wildcard` and requires zero remaining
+  issues.
+- **Known S3 cross-statement FP:** a policy that mixes a private `Allow`
+  statement with a `Deny` statement carrying `Principal: "*"` can cross-match in
+  `sigma match` on the parsed object **and** in Elasticsearch `flattened`,
+  because `flattened` has no nested boundary between `Statement` array elements.
+  Triage before suppressing.
+- **Out of scope for the S3 rule:** account-level
+  `PutAccountPublicAccessBlock` / `DeleteAccountPublicAccessBlock`
+  (`s3control.amazonaws.com`) and object-level `PutObjectAcl`.
 - No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned

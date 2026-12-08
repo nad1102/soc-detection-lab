@@ -6,12 +6,14 @@ sandbox account with a budget alert. Do not run them against production.
 Helper scripts:
 
 - `01-check-env.ps1` - check AWS CLI, sigma, profile and Elasticsearch.
-- `02-cloudtrail-setup.ps1` - create private S3 bucket + trail + management selectors.
+- `02-cloudtrail-setup.ps1` - create private S3 bucket + CloudTrail bucket policy
+  (both statements bound to `AWS:SourceArn`) + trail + management selectors.
 - `03-simulate-attacks.ps1` - dry-run by default; `-Execute` creates the test identities/events.
 - `04-export-cloudtrail.ps1` - download S3 logs, redact, write NDJSON.
 - `05-ingest-elk.ps1` - bulk ingest NDJSON into Elasticsearch; prompts for password.
-  Creates a missing index with `bucketPolicy: flattened` and normalizes a
-  raw-string `bucketPolicy` to an object so `flattened` accepts it.
+  Creates a missing index with `bucketPolicy: flattened` and normalizes only
+  lines whose `bucketPolicy` is a raw JSON string; every other line is indexed
+  unchanged to preserve ISO-8601 timestamps and avoid PowerShell escaping.
 - `06-cleanup.ps1` - dry-run by default; `-Execute` removes test identities/role and stops the trail.
 
 The setup/simulate/cleanup scripts use the `soclab-sandbox` profile. Review the
@@ -84,7 +86,7 @@ aws cloudtrail start-logging --name soclab-mgmt-trail --profile soclab-sandbox
 powershell -File tests\run-tests.ps1
 ```
 
-The runner has 37 positive/negative cases, uses `$PSScriptRoot` for the repo
+The runner has 38 positive/negative cases, uses `$PSScriptRoot` for the repo
 root and accepts `SIGMA_CLI` from the environment. GitHub Actions runs the same
 suite on push and pull request.
 

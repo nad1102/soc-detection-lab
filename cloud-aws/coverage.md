@@ -27,10 +27,12 @@ ATT&CK IDs follow the current MITRE taxonomy used by sigma-cli 4.1.2
 | ACL XML `AccessControlPolicy` grant URIs (`AllUsers` / `AuthenticatedUsers`) | Yes | `put-bucket-acl-xml-allusers.json`, `put-bucket-acl-xml-authusers.json` (positive) |
 | `DeletePublicAccessBlock` | Yes | `delete-public-access-block.json` (positive) |
 | `PutBucketPublicAccessBlock` with any protection disabled | Yes | `put-bucket-public-access-block-disabled.json` (positive); enabled/error are negative |
-| Bucket policy stored as raw JSON string | Yes (Sigma + ELK after normalization) | `put-bucket-policy-public-string.json` (positive); `put-bucket-policy-deny-string.json` (negative) |
-| Mixed policy with both Allow and Deny statements | Best-effort | Raw-string branch requires `"Allow"` + `"Principal"` + `"*"`; review before suppressing |
+| Bucket policy stored as raw JSON string | Yes (Sigma + ELK after normalization) | `put-bucket-policy-public-string.json` (positive); `put-bucket-policy-deny-string.json` (negative); `put-bucket-policy-private-allow-string.json` (negative) |
+| Mixed policy with both Allow and Deny statements | **Known FP risk** | A private Allow statement + a Deny statement with `Principal: "*"` can cross-match in `sigma match` on the parsed object **and** in Elasticsearch `flattened`, because `flattened` has no nested boundary between `Statement` array elements. Triage before suppressing. |
+| Account-level `PutAccountPublicAccessBlock` / `DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) | **Out of scope** | Not covered by this rule |
+| Object-level `PutObjectAcl` | **Out of scope** | Not covered by this rule |
 
 Tested: 5 rules with real events (admin policy, access key, StopLogging,
 UpdateTrail, ConsoleLogin) and 1 rule with a real fixture plus an ELK v2
 converted query (S3 public policy). All six rules have at least one positive and
-one negative test; the suite has 37 cases.
+one negative test; the suite has 38 cases.

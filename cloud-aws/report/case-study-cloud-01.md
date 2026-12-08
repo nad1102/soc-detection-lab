@@ -4,7 +4,7 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with six Sigma rules, 37 test
+identity, logging and S3 behaviours, and ended with six Sigma rules, 38 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -13,7 +13,7 @@ ingest could not map.
 - Six Sigma rules: ConsoleLogin without MFA, IAM access key created,
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
   and a public S3 bucket policy or ACL.
-- 37 positive/negative tests; 37/37 pass.
+- 38 positive/negative tests; 38/38 pass.
 - Five rules validated with real events: admin policy, access key, StopLogging,
   UpdateTrail, ConsoleLogin.
 - One rule validated with a real-event fixture and an exact ELK converted query:
@@ -63,13 +63,24 @@ I created `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`,
 reindexed the 85 documents, and replayed the real public-policy fixture. I then
 ran the exact `sigma convert -t lucene --without-pipeline` query: it returned 1
 match; the query combining public principal with the CloudTrail service
-principal returned 0. A later full fixture set (19 S3 events) returns 11
-positives and 0 negatives with the expanded query. `05-ingest-elk.ps1` also
+principal returned 0. A later full fixture set (19 S3 cases: 11 positive,
+8 negative, including a raw-string private Allow policy with no literal `*`)
+returns 11 positives and 0 negative matches with the expanded query.
+`05-ingest-elk.ps1` also
 normalizes a raw-string `bucketPolicy` to an object before indexing, because
 `flattened` rejects a string value.
 
 This is the part I would highlight in an interview: a rule that converts is not
 a rule that works. The mapping and the negative test are part of the detection.
+
+**Known limitation:** Elasticsearch `flattened` does not preserve nested boundaries
+between elements of the `Statement` array. A policy that mixes a private `Allow`
+statement with a `Deny` statement carrying `Principal: "*"` can therefore
+cross-match in `sigma match` on the parsed object **and** in the `flattened`
+query — not only in the raw-string branch. Triage such mixed policies before
+suppressing. Account-level `PutAccountPublicAccessBlock` /
+`DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
+`PutObjectAcl` are out of scope for this rule.
 
 ## Problem 3: ConsoleLogin appeared in the trail home region
 
@@ -82,9 +93,10 @@ deleted afterwards. The synthetic `console-login-no-mfa.json` fixture uses
 
 ## Result
 
-- 6 rules, 37/37 tests, 0 test failures.
+- 6 rules, 38/38 tests, 0 test failures.
 - 5 real-event rules, 1 real-event replay.
-- S3 public query: 1 match; CloudTrail service-principal negative: 0.
+- S3 public query: 1 real match; full S3 fixture set 11 positives / 8 negatives
+  (0 negative matches), including a private raw-string Allow policy.
 - ConsoleLogin no-MFA query: 1 match.
 - Evidence: redacted NDJSON, SHA256 manifest, Kibana screenshots for the v2
   public match, the negative query and the ConsoleLogin match.
@@ -94,5 +106,5 @@ deleted afterwards. The synthetic `console-login-no-mfa.json` fixture uses
 - Add data events (S3 object-level, Lambda) only if the cost is justified.
 - Move the v2 mapping into a reusable ingest pipeline instead of a one-off index.
 - Add a small ATT&CK coverage view and a rule-retirement policy.
-- Add a triage note for mixed Allow + Deny raw-string policies, which the
-  best-effort string branch can flag.
+- Add a triage note for mixed Allow + Deny policies across both the parsed object
+  and `flattened`; add account-level PublicAccessBlock and `PutObjectAcl` rules.

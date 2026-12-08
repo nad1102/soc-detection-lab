@@ -18,7 +18,7 @@ creates `soclab-win-*` indices with `number_of_replicas: 0`, bulk-loads the
 fixtures, runs the queries, prints PASS/FAIL, and deletes every temporary index
 in a `finally` block.
 
-Coverage (18 cases):
+Coverage (19 cases):
 
 - R1: 10-minute buckets over 4625 per user; positive, 4-failure negative, and a
   5-failure fixture spread over 12 minutes.
@@ -26,17 +26,18 @@ Coverage (18 cases):
   `ScriptBlockText` text field (not a 256-byte keyword cap); uppercase,
   lowercase, spread-over-6-minutes negative, and a >300-character script block.
 - R3: the actual EQL string from `rules/R3.ndjson`; positive, LogonType 2
-  negative, multi-user/multi-IP negative, success-after-maxspan negative, and
-  LogonType 10 positive.
+  negative, multi-user negative, same-user/different-IP negative,
+  success-after-maxspan negative, and LogonType 10 positive.
 - R4: `ResultType: 0` filter + country cardinality per UPN. This fast suite is a
   **logic equivalent**, not the Kibana New Terms rule engine. The engine itself
-  is validated separately by `run-new-terms-test.ps1` (3 expected alerts, no
-  failed-login alert, no duplicate for a repeated term); see
+  is validated separately by `run-new-terms-test.ps1` (4 expected alerts, no
+  failed-login alert, no duplicate for a repeated term, and historical
+  suppression for a country seen 2 days earlier); see
   `new-terms-evidence.md`. A second country seen only in a failed login
   (`ResultType: 50126`) must not match.
 - R5: the EQL block from `detections/elastic/rules.eql`.
 
-Expected: `cases=18 pass=18 failures=0` and `cleanup check: remaining=0`.
+Expected: `cases=19 pass=19 failures=0` and `cleanup check: remaining=0`.
 
 ## R4 New Terms engine test
 

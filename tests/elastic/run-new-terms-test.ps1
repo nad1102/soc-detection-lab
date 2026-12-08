@@ -66,7 +66,10 @@ try {
     @{ ResultType = 0; UserPrincipalName = "nt-positive@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.10"; AppDisplayName = "Office 365"; "@timestamp" = (T -4) },
     @{ ResultType = 50126; UserPrincipalName = "nt-failed-only@example.test"; Location = @{ countryOrRegion = "JP" }; IPAddress = "198.51.100.21"; AppDisplayName = "Office 365"; "@timestamp" = (T -3) },
     @{ ResultType = 0; UserPrincipalName = "nt-same@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.11"; AppDisplayName = "Office 365"; "@timestamp" = (T -2) },
-    @{ ResultType = 0; UserPrincipalName = "nt-same@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.12"; AppDisplayName = "Office 365"; "@timestamp" = (T -1) }
+    @{ ResultType = 0; UserPrincipalName = "nt-same@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.12"; AppDisplayName = "Office 365"; "@timestamp" = (T -1) },
+    @{ ResultType = 0; UserPrincipalName = "nt-existing@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.30"; AppDisplayName = "Office 365"; "@timestamp" = (T -2880) },
+    @{ ResultType = 0; UserPrincipalName = "nt-existing@example.test"; Location = @{ countryOrRegion = "VN" }; IPAddress = "203.0.113.31"; AppDisplayName = "Office 365"; "@timestamp" = (T -2) },
+    @{ ResultType = 0; UserPrincipalName = "nt-existing@example.test"; Location = @{ countryOrRegion = "JP" }; IPAddress = "198.51.100.31"; AppDisplayName = "Office 365"; "@timestamp" = (T -1) }
   )
   $bulk = New-Object System.Text.StringBuilder
   foreach ($doc in $docs) {
@@ -106,14 +109,19 @@ try {
       $alerts = Invoke-RestMethod -Uri "$Elastic/.alerts-security.alerts-default/_search" -Method Post `
         -Headers $esHeaders -ContentType "application/json" -Body $query
     } catch { $alerts = $null }
-    if ($alerts -and [int]$alerts.hits.total.value -ge 3) { break }
+    if ($alerts -and [int]$alerts.hits.total.value -ge 4) { break }
   }
   if (-not $alerts) { throw "Could not query the alerts index" }
   $sources = @($alerts.hits.hits | ForEach-Object { $_.'_source' })
   $terms = @($sources | ForEach-Object { "$($_.UserPrincipalName)|$($_.Location.countryOrRegion)" })
-  $expected = @("nt-positive@example.test|VN", "nt-positive@example.test|JP", "nt-same@example.test|VN")
+  $expected = @(
+    "nt-positive@example.test|VN",
+    "nt-positive@example.test|JP",
+    "nt-same@example.test|VN",
+    "nt-existing@example.test|JP"
+  )
 
-  $pass = (Add-Result "R4 New Terms alert count" ([int]$alerts.hits.total.value -eq 3) "total=$($alerts.hits.total.value) expected=3") -and $pass
+  $pass = (Add-Result "R4 New Terms alert count" ([int]$alerts.hits.total.value -eq 4) "total=$($alerts.hits.total.value) expected=4") -and $pass
   foreach ($term in $expected) {
     $pass = (Add-Result "R4 New Terms $term" ($terms -contains $term) "present=$($terms -contains $term)") -and $pass
   }
@@ -121,6 +129,8 @@ try {
   $pass = (Add-Result "R4 New Terms failed-login negative" ($failedTerm.Count -eq 0) "failed-only alerts=$($failedTerm.Count)") -and $pass
   $duplicate = @($terms | Where-Object { $_ -eq "nt-same@example.test|VN" })
   $pass = (Add-Result "R4 New Terms repeat negative" ($duplicate.Count -eq 1) "same-country alerts=$($duplicate.Count) expected=1") -and $pass
+  $historical = @($terms | Where-Object { $_ -eq "nt-existing@example.test|VN" })
+  $pass = (Add-Result "R4 New Terms historical suppression" ($historical.Count -eq 0) "nt-existing VN alerts=$($historical.Count) expected=0") -and $pass
 }
 finally {
   try { Invoke-RestMethod -Uri "$Kibana/api/detection_engine/rules?rule_id=$ruleId" -Method Delete -Headers $kibanaHeaders | Out-Null } catch {}

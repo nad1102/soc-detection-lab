@@ -103,6 +103,7 @@ try {
         Principal = @{ Service = "cloudtrail.amazonaws.com" }
         Action = "s3:GetBucketAcl"
         Resource = "arn:aws:s3:::$Bucket"
+        Condition = @{ StringEquals = @{ "AWS:SourceArn" = $trailArn } }
       },
       @{
         Sid = "AWSCloudTrailWrite"

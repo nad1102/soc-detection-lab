@@ -35,7 +35,7 @@ detection:
       - '"Effect"'
       - '"Allow"'
       - '"Principal"'
-      - '"*"'
+      - '"\*"'
   selection_acl:
     eventSource: s3.amazonaws.com
     eventName: PutBucketAcl
@@ -78,4 +78,5 @@ detection:
 falsepositives:
   - Intentionally public static website buckets
   - Break-glass access to a public dataset
+  - Allow + Principal "*" constrained by aws:PrincipalOrgID, aws:SourceAccount, or aws:SourceVpc (internal-only exposure)
 level: high

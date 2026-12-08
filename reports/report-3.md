@@ -26,7 +26,7 @@
 | R4 | 0 new | 0 | audit unavailable (Basic license) |
 
 ## 4. Traces
-- 10 alerts traced (4×R1, 3×R3, 2×R2, 1×R4); each ≥5 min window.
+- 10 alerts traced (4×R1, 3×R3, 2×R2, 1×R4); each ±5 min window.
 - R1 min 303 events / avg 949; R2 min 606 / avg 996; R3 2,000; R4 fixture 2.
 
 ## 5. Limitations

@@ -54,20 +54,27 @@ for ($i = 0; $i -lt $lines.Count; $i += 500) {
   $bulk = New-Object System.Text.StringBuilder
   foreach ($line in $chunk) {
     # CloudTrail sometimes stores bucketPolicy as a JSON string. Elasticsearch
-    # `flattened` requires an object, so normalize the string before indexing.
-    $obj = $line | ConvertFrom-Json
-    $requestParameters = $obj.PSObject.Properties["requestParameters"]
-    if ($requestParameters -and $requestParameters.Value) {
-      $bucketPolicy = $requestParameters.Value.PSObject.Properties["bucketPolicy"]
-      if ($bucketPolicy -and $bucketPolicy.Value -is [string] -and $bucketPolicy.Value.Trim().StartsWith("{")) {
-        try {
-          $requestParameters.Value.bucketPolicy = $bucketPolicy.Value | ConvertFrom-Json
-        } catch {
-          # Leave malformed strings untouched; the bulk response will report it.
+    # `flattened` requires an object, so normalize only those lines. Every other
+    # line is appended unchanged to preserve ISO-8601 timestamps and avoid
+    # PowerShell escaping characters such as < and >.
+    $normalized = $line
+    try {
+      $obj = $line | ConvertFrom-Json
+      $requestParameters = $obj.PSObject.Properties["requestParameters"]
+      if ($requestParameters -and $requestParameters.Value) {
+        $bucketPolicy = $requestParameters.Value.PSObject.Properties["bucketPolicy"]
+        if ($bucketPolicy -and $bucketPolicy.Value -is [string] -and $bucketPolicy.Value.Trim().StartsWith("{")) {
+          try {
+            $requestParameters.Value.bucketPolicy = $bucketPolicy.Value | ConvertFrom-Json
+            $normalized = $obj | ConvertTo-Json -Compress -Depth 40
+          } catch {
+            # Leave malformed strings untouched; the bulk response will report it.
+          }
         }
       }
+    } catch {
+      # Leave unparseable lines untouched; the bulk response will report them.
     }
-    $normalized = $obj | ConvertTo-Json -Compress -Depth 40
     [void]$bulk.AppendLine('{"index":{"_index":"' + $Index + '"}}')
     [void]$bulk.AppendLine($normalized)
   }

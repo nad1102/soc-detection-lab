@@ -127,7 +127,8 @@ function Test-R3 {
 Add-Result "R3 sequence positive" (Test-R3 (Read-Events (Join-Path $fixtures "R3-positive.jsonl"))) "5 failures then type 3 success"
 Add-Result "R3 type-2 negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-negative.jsonl")))) "type 2 success must not match"
 Add-Result "R3 multi-user negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-multiuser-negative.jsonl")))) "failures split across users/IPs"
-Add-Result "R3 timeout negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-timeout-negative.jsonl")))) "success 20m after last failure"
+Add-Result "R3 multi-IP negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-multiip-negative.jsonl")))) "same user, failures split across two IPs"
+Add-Result "R3 timeout negative" (-not (Test-R3 (Read-Events (Join-Path $fixtures "R3-timeout-negative.jsonl")))) "success 16m after last failure (20m span > 15m maxspan)"
 Add-Result "R3 LogonType 10 positive" (Test-R3 (Read-Events (Join-Path $fixtures "R3-lt10-positive.jsonl"))) "RDP success still matches"
 
 # R4: fixture schema / first-seen-country logic. This is NOT the New Terms engine.

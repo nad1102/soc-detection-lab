@@ -32,7 +32,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 11/11 fixture positives; negatives 0) |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 19 S3 cases: 11 positives / 8 negatives, 0 negative matches) |
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
 the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
@@ -58,11 +58,13 @@ an alert. It matches:
   `IgnorePublicAcls`, `BlockPublicPolicy`, or `RestrictPublicBuckets` is
   `false`;
 - a `PutBucketPolicy` whose `bucketPolicy` is a raw JSON string containing
-  `"Effect"`, `"Allow"`, `"Principal"`, and `"*"` (best-effort match for
-  pre-normalization events);
+  `"Effect"`, `"Allow"`, `"Principal"`, and a **literal** `"*"` (best-effort
+  match for pre-normalization events). A private raw-string Allow policy with a
+  service principal and no asterisk is a negative test.
 - all of the above only when `errorCode` is absent.
 
-`\*` is a literal escaped wildcard, not a Sigma wildcard. The only intentional
+`\*` is a literal escaped wildcard, not a Sigma wildcard. The raw-string branch
+adds a third intentional `escaped_wildcard` notice; the only intentional
 `sigma check` exclusion is `escaped_wildcard`.
 
 `05-ingest-elk.ps1` normalizes a raw-string `requestParameters.bucketPolicy`
@@ -78,7 +80,7 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 37 positive and
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 38 positive and
 negative cases (including `Deny + *`, `Principal.AWS` array, and
 `authenticated-read`) and exits non-zero on failure. GitHub Actions validates the
 Sigma rules and runs the same suite on every push and pull request
@@ -114,8 +116,16 @@ Sigma rules and runs the same suite on every push and pull request
 - The trail was switched to single-region and stopped after evidence capture.
   Future IAM and ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events` in the relevant home region.
-- `sigma check` reports only the two intentional `escaped_wildcard` notices for
+- `sigma check` reports only the three intentional `escaped_wildcard` notices for
   `\*`. CI runs `sigma check -x escaped_wildcard` and requires zero errors,
   zero condition errors and zero remaining issues.
+- **Known cross-statement FP:** a policy that mixes a private `Allow` statement
+  with a `Deny` statement carrying `Principal: "*"` can cross-match in
+  `sigma match` on the parsed object **and** in Elasticsearch `flattened`,
+  because `flattened` has no nested boundary between `Statement` array elements.
+  Triage before suppressing.
+- **Out of scope:** account-level `PutAccountPublicAccessBlock` /
+  `DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
+  `PutObjectAcl`.
 - Account ID, access keys, principal IDs and source IPs are redacted in indexed
   docs.

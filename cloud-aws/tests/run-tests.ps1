@@ -60,6 +60,7 @@ $cases = @(
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-error.json"; expect = $false; note = "failed public access block negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-string.json"; expect = $true; note = "raw JSON string public policy synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-deny-string.json"; expect = $false; note = "raw JSON string Deny negative" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-private-allow-string.json"; expect = $false; note = "private Allow raw string negative (no literal *)" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-no-mfa.json"; expect = $true; note = "no MFA synthetic" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-mfa.json"; expect = $false; note = "MFA negative" },

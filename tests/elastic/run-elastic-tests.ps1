@@ -199,12 +199,14 @@ try {
   Reset-Index "soclab-win-r3-pos" (Join-Path $windowsFixtures "R3-positive.jsonl")
   Reset-Index "soclab-win-r3-neg" (Join-Path $windowsFixtures "R3-negative.jsonl")
   Reset-Index "soclab-win-r3-multiuser-neg" (Join-Path $windowsFixtures "R3-multiuser-negative.jsonl")
+  Reset-Index "soclab-win-r3-multiip-neg" (Join-Path $windowsFixtures "R3-multiip-negative.jsonl")
   Reset-Index "soclab-win-r3-timeout-neg" (Join-Path $windowsFixtures "R3-timeout-negative.jsonl")
   Reset-Index "soclab-win-r3-lt10-pos" (Join-Path $windowsFixtures "R3-lt10-positive.jsonl")
   $r3Query = $r3Rule.query
   Add-Result "R3 Elastic sequence positive" (Test-Eql "soclab-win-r3-pos" $r3Query) "EQL from rules/R3.ndjson"
   Add-Result "R3 Elastic type-2 negative" (-not (Test-Eql "soclab-win-r3-neg" $r3Query)) "LogonType 2"
   Add-Result "R3 Elastic multi-user negative" (-not (Test-Eql "soclab-win-r3-multiuser-neg" $r3Query)) "failures split across users/IPs"
+  Add-Result "R3 Elastic multi-IP negative" (-not (Test-Eql "soclab-win-r3-multiip-neg" $r3Query)) "same user, failures split across two IPs"
   Add-Result "R3 Elastic timeout negative" (-not (Test-Eql "soclab-win-r3-timeout-neg" $r3Query)) "success after maxspan"
   Add-Result "R3 Elastic LogonType 10 positive" (Test-Eql "soclab-win-r3-lt10-pos" $r3Query) "RDP success"
 
