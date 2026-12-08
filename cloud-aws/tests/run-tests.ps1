@@ -12,7 +12,9 @@ $ErrorActionPreference = "Continue"
 $fail = 0
 
 Write-Output "== sigma check =="
-$checkOut = & $Sigma check -x attacktag -x escaped_wildcard "$Root\detections\sigma\cloud" 2>&1
+$ruleRoot = Join-Path (Join-Path (Join-Path $Root "detections") "sigma") "cloud"
+$fixtureRoot = Join-Path (Join-Path $Root "tests") "fixtures"
+$checkOut = & $Sigma check -x attacktag -x escaped_wildcard $ruleRoot 2>&1
 $checkCode = $LASTEXITCODE
 $checkOut | ForEach-Object { $_ }
 if ($checkCode -ne 0) { $fail++ }
@@ -43,8 +45,8 @@ $cases = @(
 
 $pass = 0
 foreach ($c in $cases) {
-  $rule = Join-Path "$Root\detections\sigma\cloud" $c.rule
-  $ev = Join-Path "$Root\tests\fixtures" $c.events
+  $rule = Join-Path $ruleRoot $c.rule
+  $ev = Join-Path $fixtureRoot $c.events
   $out = & $Sigma match $rule --events $ev --product aws --service cloudtrail 2>&1
   $text = $out -join " "
   $m = [regex]::Match($text, '(\d+) match(?:es)? of (\d+) rule')
