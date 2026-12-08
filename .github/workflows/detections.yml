@@ -47,7 +47,7 @@ jobs:
             echo "no secret patterns in history"
           fi
 
-      - name: Secret pattern scan (HEAD: AIDA/AROA)
+      - name: Secret pattern scan (HEAD AWS principal IDs)
         shell: bash
         run: |
           if git grep -n -I -E "AIDA[0-9A-Z]{16}|AROA[0-9A-Z]{16}" HEAD -- . ':(exclude).github/workflows/*'; then
