@@ -8,10 +8,10 @@ access key). CloudTrail delivered 55 records to S3, 38 records via
 lookup. After deduplication by `eventID`, 85 unique documents were indexed into
 Elastic `cloudtrail-aws-2026.12`.
 
-Four rules were validated with real events, one with a real fixture and an ELK
-v2 converted query, and one with synthetic events. All six rules have positive
-and negative tests; the suite has 21 cases. A false positive in the S3 public
-policy rule was found during review and fixed before commit.
+Five rules were validated with real events, and one with a real fixture plus an
+ELK v2 converted query. All six rules have positive and negative tests; the
+suite has 22 cases. A false positive in the S3 public policy rule was found
+during review and fixed before commit.
 
 ## Scope
 
@@ -47,6 +47,7 @@ are redacted.
 | S3 | 16:12:42-16:13:20 | AssumeRole | first denied, then success |
 | S4 | 16:13:20-16:13:27 | StopLogging / StartLogging | trail test |
 | S5 | 16:13:27-16:13:34 | PutBucketPolicy | public read on test bucket |
+| S7 | 2026-12-08 00:43:36 | UpdateTrail | trail switched to single-region |
 | S6 | 2026-12-08 02:05:12 | ConsoleLogin | real no-MFA login, `ap-southeast-2` |
 
 ## Detection results
@@ -57,7 +58,7 @@ are redacted.
 | IAM access key created | PASS real | 3 | Event found in `us-east-1` |
 | Admin policy attached | PASS real | 1 | AdministratorAccess |
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
-| CloudTrail updated | PASS synthetic | 0 | No real UpdateTrail fixture yet |
+| CloudTrail updated | PASS real | local | Event at 2026-12-08 00:43:36Z |
 | S3 public policy | PASS local + ELK converted query | 1 | `sigma convert` Lucene; negative = 0 |
 
 ## Tuning notes
@@ -81,8 +82,6 @@ are redacted.
   `cloudtrail-aws-2026.12-v2` (87 docs: 85 reindexed + S3 replay + ConsoleLogin
   replay) with `bucketPolicy` mapped as `flattened`. The `cloudtrail-aws-current`
   alias and `cloudtrail-aws` template keep this mapping for future indices.
-- `UpdateTrail` is synthetic-only; no real event was captured before the admin
-  key was removed.
 - The trail is single-region and stopped after capture; future IAM/ConsoleLogin
   global events must be queried in the relevant home region.
 - `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard

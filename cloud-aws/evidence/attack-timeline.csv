@@ -6,4 +6,5 @@ S3,2026-12-07T16:13:18.1589602Z,2026-12-07T16:13:20.0169284Z,AssumeRole,role soc
 S4,2026-12-07T16:13:20.0419155Z,2026-12-07T16:13:27.7952233Z,StopLogging/StartLogging,trail soclab-mgmt-trail
 S5,2026-12-07T16:13:27.8144937Z,2026-12-07T16:13:34.9972240Z,PutBucketPolicy,public read on soclab-public-test-62048
 S1b,2026-12-07T16:18:05.0835664Z,2026-12-07T16:18:05.0835664Z,CreateAccessKey,second key for detection
+S7,2026-12-08T00:43:36Z,2026-12-08T00:43:36Z,UpdateTrail,trail switched to single-region
 S6,2026-12-08T02:05:12Z,2026-12-08T02:05:12Z,ConsoleLogin,real no-MFA login in ap-southeast-2

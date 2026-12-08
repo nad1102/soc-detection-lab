@@ -25,7 +25,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
-| `aws_cloudtrail_updated.yml` | T1562.008 | PASS synthetic event + negative |
+| `aws_cloudtrail_updated.yml` | T1562.008 | PASS real event + negative |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + ELK v2 converted query (1 match; negative 0) |
 
 ## How to run
@@ -36,7 +36,7 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 21 positive and
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 22 positive and
 negative cases and exits non-zero on failure. GitHub Actions runs the same suite
 on every push and pull request (`.github/workflows/detections.yml`).
 
@@ -52,6 +52,7 @@ on every push and pull request (`.github/workflows/detections.yml`).
 - `evidence/kibana-v2-sigma-converted-match.png` - exact `sigma convert` Lucene
   query on v2, match = 1.
 - `evidence/raw/console-login-2026-12-08.ndjson` - redacted real ConsoleLogin event.
+- `evidence/raw/update-trail-2026-12-08.ndjson` - redacted real UpdateTrail event.
 - `evidence/hashes.txt` - SHA256 manifest for key files.
 - `report/case-study-cloud-01.md` - English case study with the wildcard FP,
   mapping fix and ConsoleLogin region lesson.
@@ -64,8 +65,6 @@ on every push and pull request (`.github/workflows/detections.yml`).
   mapping conflict. It is validated in `cloudtrail-aws-2026.12-v2` (87 docs: 85
   reindexed + S3 replay + ConsoleLogin replay) with `bucketPolicy` mapped as
   `flattened`. Use the `cloudtrail-aws-current` alias for dashboards.
-- `UpdateTrail` is validated with a synthetic event only; no real `UpdateTrail`
-  event was captured before the admin key was removed.
 - The trail was switched to single-region and stopped after evidence capture.
   Future IAM and ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events` in the relevant home region.

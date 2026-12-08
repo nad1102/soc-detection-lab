@@ -29,6 +29,7 @@ $cases = @(
   @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "stop-logging.json"; expect = $true; note = "stop logging real" },
   @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "delete-trail.json"; expect = $true; note = "delete trail synthetic" },
   @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "start-logging.json"; expect = $false; note = "start logging negative" },
+  @{ rule = "aws_cloudtrail_updated.yml"; events = "update-trail-real.json"; expect = $true; note = "update trail real" },
   @{ rule = "aws_cloudtrail_updated.yml"; events = "update-trail.json"; expect = $true; note = "update trail synthetic" },
   @{ rule = "aws_cloudtrail_updated.yml"; events = "stop-logging.json"; expect = $false; note = "stop logging negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public.json"; expect = $true; note = "public policy real" },
