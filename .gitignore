@@ -1,0 +1,10 @@
+# Credentials and local secrets
+cred.txt
+*.key
+.env
+.env.*
+
+# Local archives and OS noise
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,69 +1,91 @@
-# Cloud investigation 01 â€” AWS CloudTrail sandbox
+# Cloud investigation 01 - AWS CloudTrail sandbox
 
 ## Summary
 
-Five ATT&CK behaviours were executed in an AWS sandbox (S1â€“S5). CloudTrail
-delivered 55 records to S3 plus 38 records via `lookup-events` (fallback),
-ingested into Elastic index `cloudtrail-aws-2026.12` (82 docs). Three of five
-Sigma rules matched real events; two rules could not be validated because the
-expected events were not delivered (CreateAccessKey, ConsoleLogin).
+ATT&CK behaviours were executed in an AWS sandbox (S1-S5, plus S1b for a second
+access key). CloudTrail delivered 55 records to S3, 38 records via
+`lookup-events` fallback, and 3 `CreateAccessKey` records from the `us-east-1`
+lookup. After deduplication by `eventID`, 85 unique documents were indexed into
+Elastic `cloudtrail-aws-2026.12`.
+
+Three rules were validated with real events, one with a real fixture but the
+ELK query is still pending, one with synthetic events, and one remains pending a
+real ConsoleLogin event. A false positive in the S3 public policy rule was found
+during review and fixed before commit.
 
 ## Scope
 
-- AWS account: sandbox (`<ACCOUNT_ID>`), region `ap-southeast-2`.
-- Trail: `soclab-mgmt-trail`, multi-region, management events only.
-- Time: 2026-12-07 16:01â€“16:15 UTC.
-- Budget: `soclab-zero-spend` ($0.01 threshold) created before resources.
+- AWS account: sandbox (`<ACCOUNT_ID>`), primary region `ap-southeast-2`.
+- Trail: `soclab-mgmt-trail`, multi-region during capture; switched to
+  single-region after evidence capture.
+- Time: 2026-12-07 16:01-16:20 UTC.
+- Budget: `soclab-zero-spend` ($1 limit, $0.01 alert threshold).
 
 ## Data sources
 
 | Source | Records |
 |---|---:|
 | S3 CloudTrail gzip (8 files) | 55 |
-| CloudTrail lookup-events (fallback) | 38 |
-| Elastic `cloudtrail-aws-2026.12` | 82 |
+| CloudTrail `lookup-events` fallback | 38 |
+| `lookup-events` `us-east-1` (CreateAccessKey) | 3 |
+| **Raw total** | **96** |
+| **Unique by eventID / indexed** | **85** |
+| Duplicates removed | 11 |
 
-Account ID, access keys and source IPs are redacted in indexed documents.
+The raw S3 NDJSON is a partial snapshot ending at 16:12:36; S2-S5 and S1b are
+present in the index via `lookup-events`. Account ID, access keys and source IPs
+are redacted.
 
 ## Timeline
 
 | ID | UTC | eventName | Note |
 |---|---|---|---|
-| S1 | 16:12:34â€“16:12:39 | CreateUser / CreateAccessKey | attacker user + key |
-| S2 | 16:12:39â€“16:12:42 | AttachUserPolicy | AdministratorAccess |
-| S3 | 16:12:42â€“16:13:20 | AssumeRole | first denied, then success |
-| S4 | 16:13:20â€“16:13:27 | StopLogging / StartLogging | trail test |
-| S5 | 16:13:27â€“16:13:34 | PutBucketPolicy | public read on test bucket |
+| S1 | 16:12:34-16:12:39 | CreateUser / CreateAccessKey | attacker user + key |
+| S1b | 16:18:05 | CreateAccessKey | second key for detection |
+| S2 | 16:12:39-16:12:42 | AttachUserPolicy | AdministratorAccess |
+| S3 | 16:12:42-16:13:20 | AssumeRole | first denied, then success |
+| S4 | 16:13:20-16:13:27 | StopLogging / StartLogging | trail test |
+| S5 | 16:13:27-16:13:34 | PutBucketPolicy | public read on test bucket |
 
 ## Detection results
 
-| Rule | S1 | S2 | S3 | S4 | S5 | ELK hits |
-|---|---|---|---|---|---|---|
-| ConsoleLogin no MFA | â€” | â€” | â€” | â€” | â€” | 0 |
-| IAM access key created | miss | â€” | â€” | â€” | â€” | 0 |
-| Admin policy attached | â€” | hit | â€” | â€” | â€” | 1 |
-| CloudTrail stopped | â€” | â€” | â€” | hit | â€” | 1 |
-| S3 public policy | â€” | â€” | â€” | â€” | hit | 1 (by eventID) |
+| Rule | Result | ELK hits | Notes |
+|---|---|---:|---|
+| ConsoleLogin no MFA | PENDING | 0 | Synthetic positive/negative only |
+| IAM access key created | PASS real | 3 | Event found in `us-east-1` |
+| Admin policy attached | PASS real | 1 | AdministratorAccess |
+| CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
+| CloudTrail updated | PASS synthetic | 0 | No real UpdateTrail fixture yet |
+| S3 public policy | PASS local fixture | manual | `bucketPolicy` dropped on ingest |
 
 ## Tuning notes
 
-No rule was tuned after the first run. No false positives were observed in the
-small sandbox dataset.
+- The S3 rule originally used `Principal: '*'`; in Sigma `*` is a wildcard, so it
+  matched the CloudTrail service-principal policy too. Fixed with
+  `Principal|re: '^\*$'` and an explicit `PutBucketAcl` selection.
+- Added negative tests for the CloudTrail service-principal policy and for a
+  private ACL.
+- Added `errorCode|exists: true` filters so failed API calls do not alert.
+- Split `UpdateTrail` out of the high-severity StopLogging/DeleteTrail rule.
+- No false-positive rate is claimed: the dataset is too small. The known S3
+  false positive was found and fixed.
 
 ## Gaps and limitations
 
-- `CreateAccessKey` did not appear in CloudTrail lookup or S3, despite two API
-  calls; rule untested.
-- No ConsoleLogin event was generated; no-MFA rule untested.
-- Trail is multi-region (quick-create) instead of single-region.
-- Public bucket-policy doc had to drop `requestParameters.bucketPolicy` on
-  ingest due a dynamic mapping conflict (Principal object vs string).
-- S6 (manual console login) was not performed.
+- No real ConsoleLogin event; the no-MFA rule is synthetic-only.
+- `requestParameters.bucketPolicy` is dropped on ingest because of a mapping
+  conflict (object vs string). The S3 rule query is not yet validated in ELK.
+- The trail is single-region after capture; future IAM/ConsoleLogin global
+  events must be queried from `us-east-1`.
+- `sigma check` 4.1.2 reports four ATT&CK tag warnings; tags follow
+  ATT&CK/SigmaHQ naming and the validator data appears stale.
+- No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned
 
-- CloudTrail delivery is not instantaneous; `lookup-events` is useful but was
-  also missing CreateAccessKey.
-- Dynamic mapping needs explicit types for polymorphic fields such as
-  `Principal` (object vs string).
-- A zero-spend budget and a dedicated test bucket make the sandbox safe to run.
+- IAM `CreateAccessKey` is a global event; query `us-east-1`, not the primary
+  region.
+- CloudTrail delivery is not instantaneous; export after the lab finishes and
+  reconcile S3 with `lookup-events`.
+- Polymorphic fields such as `Principal` need explicit mapping or a normalized
+  JSON field before detection rules can rely on them.

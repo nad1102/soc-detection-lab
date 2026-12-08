@@ -1,7 +1,7 @@
 title: AWS S3 bucket policy allows public principal
 id: 85a95ed4-aa66-4299-9fc1-69bd2db4f43e
 status: experimental
-description: A bucket policy was written that allows Principal "*" (public exposure / misconfiguration).
+description: A bucket policy or ACL was written that allows public access (Principal "*" or public-read ACL).
 references:
   - https://attack.mitre.org/techniques/T1530/
 author: SOC lab
@@ -13,13 +13,24 @@ logsource:
   product: aws
   service: cloudtrail
 detection:
-  selection:
+  selection_policy:
     eventSource: s3.amazonaws.com
-    eventName:
-      - PutBucketPolicy
-      - PutBucketAcl
-    requestParameters.bucketPolicy.Statement.Principal: '*'
-  condition: selection
+    eventName: PutBucketPolicy
+    requestParameters.bucketPolicy.Statement.Principal|re: '^\*$'
+  selection_policy_aws:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPolicy
+    requestParameters.bucketPolicy.Statement.Principal.AWS|re: '^\*$'
+  selection_acl:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketAcl
+    requestParameters.x-amz-acl:
+      - public-read
+      - public-read-write
+  filter_failed:
+    errorCode|exists: true
+  condition: (selection_policy or selection_policy_aws or selection_acl) and not filter_failed
 falsepositives:
   - Intentionally public static website buckets
+  - Break-glass access to a public dataset
 level: high

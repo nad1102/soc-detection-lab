@@ -1,54 +1,59 @@
 # AWS CloudTrail detection lab
 
-Purpose: capture real AWS CloudTrail management events for a small sandbox,
-simulate five ATT&CK behaviours, export the events, and validate Sigma rules
-against both fixtures and Elastic.
+Purpose: capture real AWS CloudTrail management events in a small sandbox,
+simulate ATT&CK behaviours, export the events, and validate Sigma rules against
+real fixtures, synthetic edge cases and Elastic.
 
 ## Stack
 
 - AWS account sandbox, region `ap-southeast-2` (Sydney).
 - CloudTrail `soclab-mgmt-trail` -> S3 `aws-cloudtrail-logs-<account>-d5f347da`.
-- Trail is **multi-region** (deviation: quick-create; single-region was not
-  completed in the console wizard).
-- Elastic 8.17 index `cloudtrail-aws-2026.12` (82 docs), data view
+- The trail was **multi-region during evidence capture** (to include IAM global
+  events in `us-east-1`), then switched to **single-region** after capture.
+- Elastic 8.17 index `cloudtrail-aws-2026.12` (85 docs), data view
   `cloudtrail-aws-*`.
 
-## Rules (5)
+## Rules (6)
 
 | Rule | Technique | Status |
 |---|---|---|
-| `aws_console_login_no_mfa.yml` | T1078.004 | PENDING (no ConsoleLogin event generated) |
-| `aws_iam_access_key_created.yml` | T1098.001 | PASS (real us-east-1 event + negative) |
-| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS (real event + negative) |
-| `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS (real event + negative) |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS (real event + negative) |
+| `aws_console_login_no_mfa.yml` | T1078.004 | PENDING real event; synthetic positive + negative pass |
+| `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
+| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
+| `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
+| `aws_cloudtrail_updated.yml` | T1562.008 | PASS synthetic event + negative |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + negative; ELK query pending mapping |
 
 ## How to run
 
 ```powershell
-# tools (host)
-D:\HyperV\python-embed\Scripts\sigma.exe check detections\sigma\cloud
-D:\HyperV\python-embed\Scripts\sigma.exe match detections\sigma\cloud\<rule>.yml `
-  --events tests\fixtures\<event>.json --product aws --service cloudtrail
+# from the cloud-aws directory
 powershell -File tests\run-tests.ps1
 ```
 
-AWS CLI profile: `soclab-sandbox` (host-only credentials, never committed).
+The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 
 ## Evidence
 
-- `evidence/attack-timeline.csv` â€” S1â€“S5 UTC start/end.
-- `evidence/raw/cloudtrail-2026-12-07.ndjson` â€” 55 records from S3 (redacted).
-- `evidence/S1-summary.txt` / `evidence/S3-summary.txt` â€” redacted CLI evidence.
-- `evidence/kibana-discover-cloudtrail.png` â€” Discover on `cloudtrail-aws-*`.
-- `evidence/hashes.txt` â€” SHA256.
+- `evidence/attack-timeline.csv` - S1-S5 and S1b UTC start/end.
+- `evidence/raw/cloudtrail-2026-12-07.ndjson` - 55 records from S3 (redacted).
+- `evidence/S1-summary.txt` / `evidence/S3-summary.txt` - redacted CLI evidence.
+- `evidence/kibana-discover-cloudtrail.png` - Discover on `cloudtrail-aws-*`.
+- `evidence/hashes.txt` - SHA256 manifest for key files.
 
 ## Limitations
 
-- Multi-region trail, not single-region.
-- `CreateAccessKey` event never appeared in CloudTrail lookup/S3; rule untested.
-- No console login event was generated; no-MFA rule untested.
-- Public bucket-policy event exists in Elastic by `eventID` but the nested
-  `bucketPolicy` object was dropped on ingest due a mapping conflict
-  (Principal object vs string).
+- `ConsoleLogin` real event was not generated; the no-MFA rule is validated with
+  synthetic fixtures only.
+- The public bucket-policy event exists in Elastic by `eventID`, but the nested
+  `requestParameters.bucketPolicy` object was dropped on ingest due to a mapping
+  conflict. The rule query is not yet validated in ELK; a v2 index with a
+  normalized `bucketPolicyJson` field is the next step.
+- The trail was switched to single-region after evidence capture. Future IAM and
+  ConsoleLogin global events are not in this trail; use
+  `cloudtrail lookup-events --region us-east-1` for those.
+- `sigma check` 4.1.2 reports four ATT&CK tag warnings. The tags follow
+  ATT&CK/SigmaHQ naming; the validator's tag data appears stale for
+  `defense_evasion` and `T1562.008`.
 - Account ID, access keys and source IPs are redacted in indexed docs.

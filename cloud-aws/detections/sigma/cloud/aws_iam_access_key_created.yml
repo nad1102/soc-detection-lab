@@ -16,7 +16,9 @@ detection:
   selection:
     eventSource: iam.amazonaws.com
     eventName: CreateAccessKey
-  condition: selection
+  filter_failed:
+    errorCode|exists: true
+  condition: selection and not filter_failed
 falsepositives:
   - CI/CD pipelines rotating keys on a schedule
   - Break-glass key creation by an on-call admin

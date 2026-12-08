@@ -3,3 +3,10 @@ deleted key ZXST
 deleted user soclab-attacker-test
 deleted role soclab-test-role
 deleted bucket soclab-public-test-62048
+
+retained trail soclab-mgmt-trail (single-region after evidence capture, logging=True)
+retained bucket aws-cloudtrail-logs-<account>-d5f347da (evidence, lifecycle 7d)
+retained budget soclab-zero-spend (limit $1, alert $0.01)
+retained IAM admin soclab-admin + CLI profile (rotate/delete after lab)
+
+note: trail was multi-region during evidence capture; switched to single-region after.

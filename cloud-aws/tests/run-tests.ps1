@@ -1,22 +1,40 @@
 param(
-  [string]$Root = "D:\Ryan\soclab\cloud-aws",
-  [string]$Sigma = "D:\HyperV\python-embed\Scripts\sigma.exe"
+  [string]$Root = (Split-Path -Parent $PSScriptRoot),
+  [string]$Sigma = $env:SIGMA_CLI
 )
+
+if (-not $Sigma) {
+  $candidate = "D:\HyperV\python-embed\Scripts\sigma.exe"
+  $Sigma = if (Test-Path $candidate) { $candidate } else { "sigma" }
+}
+
 $ErrorActionPreference = "Continue"
 $fail = 0
+
 Write-Output "== sigma check =="
-& $Sigma check "$Root\detections\sigma\cloud" 2>&1 | ForEach-Object { $_ }
-if ($LASTEXITCODE -ne 0) { $fail++ }
+$checkOut = & $Sigma check "$Root\detections\sigma\cloud" 2>&1
+$checkCode = $LASTEXITCODE
+$checkOut | ForEach-Object { $_ }
+if ($checkCode -ne 0) { $fail++ }
 
 $cases = @(
-  @{ rule = "aws_iam_admin_policy_attached.yml"; events = "attach-user-policy.json"; expect = $true },
-  @{ rule = "aws_iam_access_key_created.yml"; events = "create-access-key.json"; expect = $true },
-  @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "stop-logging.json"; expect = $true },
-  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public.json"; expect = $true },
-  @{ rule = "aws_iam_access_key_created.yml"; events = "attach-user-policy.json"; expect = $false },
-  @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "start-logging.json"; expect = $false },
-  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "get-bucket-acl.json"; expect = $false }
+  @{ rule = "aws_iam_admin_policy_attached.yml"; events = "attach-user-policy.json"; expect = $true; note = "admin policy real" },
+  @{ rule = "aws_iam_admin_policy_attached.yml"; events = "read-only-policy.json"; expect = $false; note = "read-only negative" },
+  @{ rule = "aws_iam_access_key_created.yml"; events = "create-access-key.json"; expect = $true; note = "access key real" },
+  @{ rule = "aws_iam_access_key_created.yml"; events = "attach-user-policy.json"; expect = $false; note = "wrong event negative" },
+  @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "stop-logging.json"; expect = $true; note = "stop logging real" },
+  @{ rule = "aws_cloudtrail_stopped_or_deleted.yml"; events = "start-logging.json"; expect = $false; note = "start logging negative" },
+  @{ rule = "aws_cloudtrail_updated.yml"; events = "update-trail.json"; expect = $true; note = "update trail synthetic" },
+  @{ rule = "aws_cloudtrail_updated.yml"; events = "stop-logging.json"; expect = $false; note = "stop logging negative" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public.json"; expect = $true; note = "public policy real" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy.json"; expect = $false; note = "trail policy negative" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-public.json"; expect = $true; note = "public ACL synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-private.json"; expect = $false; note = "private ACL negative" },
+  @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-no-mfa.json"; expect = $true; note = "no MFA synthetic" },
+  @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-mfa.json"; expect = $false; note = "MFA negative" }
 )
+
+$pass = 0
 foreach ($c in $cases) {
   $rule = Join-Path "$Root\detections\sigma\cloud" $c.rule
   $ev = Join-Path "$Root\tests\fixtures" $c.events
@@ -25,9 +43,10 @@ foreach ($c in $cases) {
   $m = [regex]::Match($text, '(\d+) match(?:es)? of (\d+) rule')
   $count = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
   $ok = (($count -ge 1) -eq $c.expect)
-  if (-not $ok) { $fail++ }
-  "{0} {1} vs {2}: matches={3} expected={4}" -f ($(if($ok){"PASS"}else{"FAIL"})), $c.rule, $c.events, $count, $c.expect
+  if ($ok) { $pass++ } else { $fail++ }
+  "{0} {1} vs {2}: matches={3} expected={4} ({5})" -f ($(if($ok){"PASS"}else{"FAIL"})), $c.rule, $c.events, $count, $c.expect, $c.note
 }
+
 Write-Output "== summary =="
-Write-Output "failures=$fail"
+Write-Output "cases=$($cases.Count) pass=$pass failures=$fail"
 exit $fail

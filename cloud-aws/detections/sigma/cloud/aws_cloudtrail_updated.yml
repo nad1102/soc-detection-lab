@@ -1,0 +1,25 @@
+title: AWS CloudTrail trail configuration updated
+id: 2f1d6c9a-6b7e-4a3d-9c2f-8e5b1a7d4c60
+status: experimental
+description: UpdateTrail changed trail configuration, which can disable logging, redirect logs or change scope.
+references:
+  - https://attack.mitre.org/techniques/T1562/008/
+author: SOC lab
+date: 2026-12-08
+tags:
+  - attack.defense_evasion
+  - attack.t1562.008
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName: UpdateTrail
+  filter_failed:
+    errorCode|exists: true
+  condition: selection and not filter_failed
+falsepositives:
+  - Approved trail maintenance
+  - Infrastructure-as-code changing trail settings
+level: medium
