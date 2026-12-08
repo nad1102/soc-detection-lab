@@ -1,0 +1,8 @@
+﻿id,start_utc,end_utc,eventName,note
+S1,2026-12-07T16:12:34.3155886Z,2026-12-07T16:12:39.7248894Z,CreateUser/CreateAccessKey,attacker test user + key
+S2,2026-12-07T16:12:39.7536470Z,2026-12-07T16:12:42.1261377Z,AttachUserPolicy,AdministratorAccess attached in sandbox
+S3,2026-12-07T16:12:42.1361630Z,2026-12-07T16:12:49.2420349Z,AssumeRole,role soclab-test-role
+S3,2026-12-07T16:13:18.1589602Z,2026-12-07T16:13:20.0169284Z,AssumeRole,role soclab-test-role success
+S4,2026-12-07T16:13:20.0419155Z,2026-12-07T16:13:27.7952233Z,StopLogging/StartLogging,trail soclab-mgmt-trail
+S5,2026-12-07T16:13:27.8144937Z,2026-12-07T16:13:34.9972240Z,PutBucketPolicy,public read on soclab-public-test-62048
+S1b,2026-12-07T16:18:05.0835664Z,2026-12-07T16:18:05.0835664Z,CreateAccessKey,second key for detection

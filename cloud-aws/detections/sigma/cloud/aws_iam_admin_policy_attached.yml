@@ -1,0 +1,27 @@
+title: AWS IAM AdministratorAccess policy attached
+id: fb52883b-9db3-4e87-a6aa-527f30edcf2e
+status: experimental
+description: AdministratorAccess attached to a user or role, a privilege escalation step.
+references:
+  - https://attack.mitre.org/techniques/T1098/003/
+author: SOC lab
+date: 2026-12-07
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1098.003
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName:
+      - AttachUserPolicy
+      - AttachRolePolicy
+    requestParameters.policyArn|contains: AdministratorAccess
+  condition: selection
+falsepositives:
+  - Approved break-glass admin assignment
+  - Infrastructure-as-code creating an admin role
+level: high

@@ -1,0 +1,23 @@
+title: AWS IAM access key created
+id: 4b801569-2c1f-4ab9-bc41-52db0d2eacd3
+status: experimental
+description: An IAM access key was created, a common persistence step after account access.
+references:
+  - https://attack.mitre.org/techniques/T1098/001/
+author: SOC lab
+date: 2026-12-07
+tags:
+  - attack.persistence
+  - attack.t1098.001
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: CreateAccessKey
+  condition: selection
+falsepositives:
+  - CI/CD pipelines rotating keys on a schedule
+  - Break-glass key creation by an on-call admin
+level: medium

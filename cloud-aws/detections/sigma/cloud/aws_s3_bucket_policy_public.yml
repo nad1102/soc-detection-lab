@@ -1,0 +1,25 @@
+title: AWS S3 bucket policy allows public principal
+id: 85a95ed4-aa66-4299-9fc1-69bd2db4f43e
+status: experimental
+description: A bucket policy was written that allows Principal "*" (public exposure / misconfiguration).
+references:
+  - https://attack.mitre.org/techniques/T1530/
+author: SOC lab
+date: 2026-12-07
+tags:
+  - attack.collection
+  - attack.t1530
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName:
+      - PutBucketPolicy
+      - PutBucketAcl
+    requestParameters.bucketPolicy.Statement.Principal: '*'
+  condition: selection
+falsepositives:
+  - Intentionally public static website buckets
+level: high

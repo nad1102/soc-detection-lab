@@ -1,0 +1,5 @@
+﻿deleted key HZOH
+deleted key ZXST
+deleted user soclab-attacker-test
+deleted role soclab-test-role
+deleted bucket soclab-public-test-62048

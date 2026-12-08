@@ -1,0 +1,25 @@
+title: AWS CloudTrail logging stopped or trail modified
+id: 77d214dc-5717-4527-9235-b4e7bf220800
+status: experimental
+description: CloudTrail StopLogging, DeleteTrail or UpdateTrail, a defense-evasion action.
+references:
+  - https://attack.mitre.org/techniques/T1562/008/
+author: SOC lab
+date: 2026-12-07
+tags:
+  - attack.defense-evasion
+  - attack.t1562
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName:
+      - StopLogging
+      - DeleteTrail
+      - UpdateTrail
+  condition: selection
+falsepositives:
+  - Approved maintenance changing trail configuration
+level: high
