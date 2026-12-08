@@ -12,12 +12,12 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 function Expand-GzipText {
   param([string]$Path)
-  $input = [System.IO.File]::OpenRead($Path)
-  $gzip = New-Object System.IO.Compression.GZipStream($input, [System.IO.Compression.CompressionMode]::Decompress)
+  $stream = [System.IO.File]::OpenRead($Path)
+  $gzip = New-Object System.IO.Compression.GZipStream($stream, [System.IO.Compression.CompressionMode]::Decompress)
   $output = New-Object System.IO.MemoryStream
   $gzip.CopyTo($output)
   $gzip.Dispose()
-  $input.Dispose()
+  $stream.Dispose()
   return [System.Text.Encoding]::UTF8.GetString($output.ToArray())
 }
 
@@ -51,7 +51,8 @@ foreach ($key in ($keys -split "\s+")) {
   }
 }
 
-$outPath = [System.IO.Path]::GetFullPath($Out, $PSScriptRoot)
+$outPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $PSScriptRoot $Out }
+$outPath = [System.IO.Path]::GetFullPath($outPath)
 $outDir = Split-Path -Parent $outPath
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
 [System.IO.File]::WriteAllLines($outPath, $records, [System.Text.UTF8Encoding]::new($false))
