@@ -64,7 +64,8 @@ a rule that works. The mapping and the negative test are part of the detection.
 
 ## Problem 3: ConsoleLogin was in the wrong region
 
-The no-MFA rule stayed pending because `ConsoleLogin` was not in `us-east-1`.
+The no-MFA rule was initially pending because `ConsoleLogin` was not in
+`us-east-1`.
 After a real console login with a temporary IAM user, the event appeared in
 `ap-southeast-2`, the trail home region. I captured the redacted event, indexed
 it into v2, and confirmed the query returned 1 match. The temporary user was
