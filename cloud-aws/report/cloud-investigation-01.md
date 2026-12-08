@@ -8,10 +8,10 @@ access key). CloudTrail delivered 55 records to S3, 38 records via
 lookup. After deduplication by `eventID`, 85 unique documents were indexed into
 Elastic `cloudtrail-aws-2026.12`.
 
-Three rules were validated with real events, one with a real fixture but the
-ELK query is still pending, one with synthetic events, and one remains pending a
-real ConsoleLogin event. A false positive in the S3 public policy rule was found
-during review and fixed before commit.
+Three rules were validated with real events, one with a real fixture and an ELK
+v2 replay, one with synthetic events, and one remains pending a real ConsoleLogin
+event. A false positive in the S3 public policy rule was found during review and
+fixed before commit.
 
 ## Scope
 
@@ -56,7 +56,7 @@ are redacted.
 | Admin policy attached | PASS real | 1 | AdministratorAccess |
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
 | CloudTrail updated | PASS synthetic | 0 | No real UpdateTrail fixture yet |
-| S3 public policy | PASS local fixture | manual | `bucketPolicy` dropped on ingest |
+| S3 public policy | PASS local + ELK v2 replay | 1 | v2 replay; negative query = 0 |
 
 ## Tuning notes
 
@@ -73,8 +73,11 @@ are redacted.
 ## Gaps and limitations
 
 - No real ConsoleLogin event; the no-MFA rule is synthetic-only.
-- `requestParameters.bucketPolicy` is dropped on ingest because of a mapping
-  conflict (object vs string). The S3 rule query is not yet validated in ELK.
+- The main index dropped `requestParameters.bucketPolicy` because of a mapping
+  conflict (object vs string). The S3 rule query is validated in
+  `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`, using a
+  replay of the real fixture (`_id=s3-public-replay`). The v2 validation index
+  has 86 docs (85 reindexed + 1 replay).
 - The trail is single-region after capture; future IAM/ConsoleLogin global
   events must be queried from `us-east-1`.
 - `sigma check` 4.1.2 reports four ATT&CK tag warnings; tags follow

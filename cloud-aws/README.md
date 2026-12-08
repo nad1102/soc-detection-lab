@@ -22,7 +22,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1562.008 | PASS synthetic event + negative |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + negative; ELK query pending mapping |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + ELK v2 replay (1 match; negative 0) |
 
 ## How to run
 
@@ -40,16 +40,18 @@ on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 - `evidence/raw/cloudtrail-2026-12-07.ndjson` - 55 records from S3 (redacted).
 - `evidence/S1-summary.txt` / `evidence/S3-summary.txt` - redacted CLI evidence.
 - `evidence/kibana-discover-cloudtrail.png` - Discover on `cloudtrail-aws-*`.
+- `evidence/kibana-v2-public-match.png` - v2 query, public policy match = 1.
+- `evidence/kibana-v2-public-negative.png` - v2 query, public + CloudTrail principal = 0.
 - `evidence/hashes.txt` - SHA256 manifest for key files.
 
 ## Limitations
 
 - `ConsoleLogin` real event was not generated; the no-MFA rule is validated with
   synthetic fixtures only.
-- The public bucket-policy event exists in Elastic by `eventID`, but the nested
-  `requestParameters.bucketPolicy` object was dropped on ingest due to a mapping
-  conflict. The rule query is not yet validated in ELK; a v2 index with a
-  normalized `bucketPolicyJson` field is the next step.
+- The public bucket-policy event was dropped on the original ingest because of a
+  mapping conflict. It is validated in the separate `cloudtrail-aws-2026.12-v2`
+  index with `bucketPolicy` mapped as `flattened`; the v2 validation index has
+  86 docs (85 reindexed + 1 replay). The main index remains 85 docs.
 - The trail was switched to single-region after evidence capture. Future IAM and
   ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events --region us-east-1` for those.
