@@ -10,7 +10,7 @@ Elastic `cloudtrail-aws-2026.12`.
 
 Five rules were validated with real events, and one with a real fixture plus an
 ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 29 cases. A false positive in the S3 public policy rule was found
+suite has 37 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -69,17 +69,23 @@ are redacted.
   `requestParameters.bucketPolicy.Statement.Principal: '\*'`, an
   `Effect: Allow` requirement, and an explicit `PutBucketAcl` selection.
 - Added negative tests for the CloudTrail service-principal policy, a private
-  ACL, and a `Deny` statement with a wildcard principal; added positives for a
-  `Principal.AWS` array and `authenticated-read`.
+  ACL, a `Deny` statement with a wildcard principal, a disabled public-access
+  block, and failed calls; added positives for a `Principal.AWS` array,
+  `authenticated-read`, ACL XML `AllUsers` / `AuthenticatedUsers`,
+  `DeletePublicAccessBlock`, a disabled `PutBucketPublicAccessBlock`, and a raw
+  JSON-string policy.
 - Added `errorCode|exists: true` filters so failed API calls do not alert.
+- `05-ingest-elk.ps1` normalizes a raw-string `bucketPolicy` to an object before
+  indexing; `flattened` rejects a string value.
 - Split `UpdateTrail` out of the high-severity StopLogging/DeleteTrail rule.
 - No false-positive rate is claimed: the dataset is too small. The known S3
   false positive was found and fixed.
 
 ## Gaps and limitations
 
-- ConsoleLogin was recorded in `ap-southeast-2`, not `us-east-1`; query the trail
-  home region for this account.
+- ConsoleLogin is region-agnostic in the rule; the real event was recorded in
+  `ap-southeast-2` (trail home region) and the synthetic fixture uses
+  `us-east-1`. Query the trail home region for this account.
 - The original snapshot dropped `requestParameters.bucketPolicy` because of a
   mapping conflict (object vs string). The fixed main index
   `cloudtrail-aws-2026.12-main` (87 docs, alias `cloudtrail-aws-main`) maps it as
@@ -92,9 +98,8 @@ are redacted.
   notices for `\*`; the ATT&CK tags are valid against ATT&CK 20.1
   (`T1685.002` replaced the older `T1562.008`). CI excludes only
   `escaped_wildcard` and requires zero remaining issues.
-- The S3 rule does not parse ACL XML `AccessControlPolicy` grant URIs,
-  `DeletePublicAccessBlock` / `PutBucketPublicAccessBlock`, or a bucket policy
-  stored as a raw JSON string.
+- The raw-string S3 policy branch is best-effort: a mixed Allow + Deny policy
+  with a wildcard principal can still alert and needs triage.
 - No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned

@@ -10,17 +10,30 @@ Helper scripts:
 - `03-simulate-attacks.ps1` - dry-run by default; `-Execute` creates the test identities/events.
 - `04-export-cloudtrail.ps1` - download S3 logs, redact, write NDJSON.
 - `05-ingest-elk.ps1` - bulk ingest NDJSON into Elasticsearch; prompts for password.
+  Creates a missing index with `bucketPolicy: flattened` and normalizes a
+  raw-string `bucketPolicy` to an object so `flattened` accepts it.
 - `06-cleanup.ps1` - dry-run by default; `-Execute` removes test identities/role and stops the trail.
 
 The setup/simulate/cleanup scripts use the `soclab-sandbox` profile. Review the
 commands before using `-Execute`; they create or delete real AWS resources.
 
-Runtime-tested in the lab: `01` (exit 0), `04` (243 redacted, de-duplicated
-records), `05` (243 records indexed into a fresh flattened index), `06` dry-run.
-`02`/`03` are syntax-checked but were not re-run because they create/recreate the
-trail, bucket, user and role. `02` now attaches the required CloudTrail S3 bucket
-policy before `create-trail`; `03 -Execute -PublicBucket <bucket>` generates the
-S3 event (without `-PublicBucket`, S5 is skipped and the dry-run says so).
+Runtime-tested in the lab: `01` (exit 0), `02` (created bucket + trail + bucket
+policy + management selectors + logging), `03 -Execute` (created user/key,
+attached AdministratorAccess, created/assumed role, generated StopLogging and
+StartLogging), `04` (243 redacted, de-duplicated records), `05` (243 records
+indexed into a fresh flattened index), and `06 -Execute` (deleted user, role,
+2 object versions and the bucket, stopped the trail). `02`/`03` were run against
+temporary `soclab-verify-*` resources and the trail was deleted afterwards; the
+retained `soclab-mgmt-trail` stayed untouched and stopped. `03
+-PublicBucket <bucket>` is still the optional S5 path; without it S5 is skipped.
+
+Two PowerShell/AWS CLI pitfalls found during the live run and fixed:
+
+- `file://` JSON must be written compactly; the Windows CLI failed on a
+  pretty-printed multi-line selectors file.
+- `ConvertTo-Json` unwraps a single-element array. Use
+  `ConvertTo-Json -InputObject $array` so `--advanced-event-selectors` receives
+  `[...]`, not `{...}`.
 
 ## 1. Check tools
 
@@ -71,7 +84,7 @@ aws cloudtrail start-logging --name soclab-mgmt-trail --profile soclab-sandbox
 powershell -File tests\run-tests.ps1
 ```
 
-The runner has 29 positive/negative cases, uses `$PSScriptRoot` for the repo
+The runner has 37 positive/negative cases, uses `$PSScriptRoot` for the repo
 root and accepts `SIGMA_CLI` from the environment. GitHub Actions runs the same
 suite on push and pull request.
 

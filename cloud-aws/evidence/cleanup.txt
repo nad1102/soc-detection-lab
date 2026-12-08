@@ -1,4 +1,4 @@
-﻿deleted key HZOH
+deleted key HZOH
 deleted key ZXST
 deleted user soclab-attacker-test
 deleted role soclab-test-role
@@ -12,3 +12,5 @@ retained budget soclab-zero-spend (limit $1, alert $0.01)
 retained IAM user soclab-admin (1 active access key; console access disabled)
 
 note: trail was multi-region during evidence capture; switched to single-region after.
+
+verified 02/03 live: created temporary soclab-verify-* bucket/trail/user/role on 2026-12-08, generated StopLogging/StartLogging and AssumeRole, then deleted user, role, bucket versions and trail; retained soclab-mgmt-trail untouched and stopped.

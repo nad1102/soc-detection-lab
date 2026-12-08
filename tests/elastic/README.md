@@ -28,10 +28,23 @@ Coverage (18 cases):
 - R3: the actual EQL string from `rules/R3.ndjson`; positive, LogonType 2
   negative, multi-user/multi-IP negative, success-after-maxspan negative, and
   LogonType 10 positive.
-- R4: `ResultType: 0` filter + country cardinality per UPN. This is a **logic
-  equivalent**, not the Kibana New Terms rule engine; the New Terms rule itself
-  was evaluated manually in the lab. A second country seen only in a failed
-  login (`ResultType: 50126`) must not match.
+- R4: `ResultType: 0` filter + country cardinality per UPN. This fast suite is a
+  **logic equivalent**, not the Kibana New Terms rule engine. The engine itself
+  is validated separately by `run-new-terms-test.ps1` (3 expected alerts, no
+  failed-login alert, no duplicate for a repeated term); see
+  `new-terms-evidence.md`. A second country seen only in a failed login
+  (`ResultType: 50126`) must not match.
 - R5: the EQL block from `detections/elastic/rules.eql`.
 
 Expected: `cases=18 pass=18 failures=0` and `cleanup check: remaining=0`.
+
+## R4 New Terms engine test
+
+```powershell
+pwsh -File tests\elastic\run-new-terms-test.ps1
+```
+
+This is a scheduler-based test: it creates a temporary `new_terms` rule, waits
+for it to run, checks `.alerts-security.alerts-default`, then deletes the rule,
+index and alerts. Expected: `R4 New Terms engine: PASS`. See
+`new-terms-evidence.md` for the exact assertions.

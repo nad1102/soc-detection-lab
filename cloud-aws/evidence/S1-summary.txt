@@ -1,1 +1,1 @@
-﻿event: CreateUser + CreateAccessKey; access key suffix: ZXST (full key removed)
+event: CreateUser + CreateAccessKey; access key suffix: ZXST (full key removed)

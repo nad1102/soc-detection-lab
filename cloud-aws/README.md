@@ -27,12 +27,12 @@ real fixtures, synthetic edge cases and Elastic.
 
 | Rule | Technique | Status |
 |---|---|---|
-| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + negative (event in `ap-southeast-2`) |
+| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + us-east-1 fixture + negative |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 match; negative 0) |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 11/11 fixture positives; negatives 0) |
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
 the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
@@ -51,14 +51,24 @@ an alert. It matches:
   array containing `"*"`);
 - `PutBucketAcl` with `public-read`, `public-read-write`, or
   `authenticated-read`;
+- `PutBucketAcl` with an ACL XML `AccessControlPolicy` grant URI containing
+  `AllUsers` or `AuthenticatedUsers` (object or array form);
+- `DeletePublicAccessBlock`;
+- `PutBucketPublicAccessBlock` where any of `BlockPublicAcls`,
+  `IgnorePublicAcls`, `BlockPublicPolicy`, or `RestrictPublicBuckets` is
+  `false`;
+- a `PutBucketPolicy` whose `bucketPolicy` is a raw JSON string containing
+  `"Effect"`, `"Allow"`, `"Principal"`, and `"*"` (best-effort match for
+  pre-normalization events);
 - all of the above only when `errorCode` is absent.
 
 `\*` is a literal escaped wildcard, not a Sigma wildcard. The only intentional
 `sigma check` exclusion is `escaped_wildcard`.
 
-Known gaps (documented in `coverage.md`): ACL XML `AccessControlPolicy` grant
-URIs (`AllUsers` / `AuthenticatedUsers`), `DeletePublicAccessBlock` /
-`PutBucketPublicAccessBlock`, and a `bucketPolicy` stored as a raw JSON string.
+`05-ingest-elk.ps1` normalizes a raw-string `requestParameters.bucketPolicy`
+into an object before indexing, because Elasticsearch `flattened` rejects a
+string value for that field. This keeps one mapping for object and string
+events; the Sigma rule still covers the raw string for non-Elastic backends.
 
 ## How to run
 
@@ -68,7 +78,7 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 29 positive and
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 37 positive and
 negative cases (including `Deny + *`, `Principal.AWS` array, and
 `authenticated-read`) and exits non-zero on failure. GitHub Actions validates the
 Sigma rules and runs the same suite on every push and pull request
@@ -93,8 +103,9 @@ Sigma rules and runs the same suite on every push and pull request
 
 ## Limitations
 
-- `ConsoleLogin` was recorded in `ap-southeast-2`, not `us-east-1`; use the
-  trail home region for console sign-in events in this account.
+- `ConsoleLogin` is region-agnostic in the rule. The real event was recorded in
+  `ap-southeast-2` (trail home region), while the synthetic fixture uses
+  `us-east-1`; query the trail home region for this account.
 - The original snapshot `cloudtrail-aws-2026.12` dropped `bucketPolicy` because
   of a mapping conflict. The fixed main index `cloudtrail-aws-2026.12-main`
   (87 docs) and validation v2 (87 docs) both map it as `flattened`. Use the

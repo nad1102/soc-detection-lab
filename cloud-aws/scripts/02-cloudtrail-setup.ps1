@@ -14,9 +14,13 @@ if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
 
 function Invoke-Aws {
   param([Parameter(ValueFromRemainingArguments = $true)][string[]]$AwsArgs)
+  $previousEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   $output = & aws @AwsArgs --profile $Profile --region $Region 2>&1
-  if ($LASTEXITCODE -ne 0) {
-    throw "aws failed ($LASTEXITCODE): $($AwsArgs -join ' ') :: $($output -join ' ')"
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $previousEap
+  if ($code -ne 0) {
+    throw "aws failed ($code): $($AwsArgs -join ' ') :: $($output -join ' ')"
   }
   return $output
 }
@@ -25,7 +29,7 @@ $tempFiles = New-Object System.Collections.Generic.List[string]
 function New-TempJson {
   param([Parameter(Mandatory = $true)]$InputObject)
   $path = Join-Path $env:TEMP ("soclab-" + [guid]::NewGuid().ToString("N") + ".json")
-  $json = $InputObject | ConvertTo-Json -Depth 20
+  $json = ConvertTo-Json -InputObject $InputObject -Depth 20 -Compress
   [System.IO.File]::WriteAllText($path, $json, [System.Text.UTF8Encoding]::new($false))
   $script:tempFiles.Add($path)
   return $path

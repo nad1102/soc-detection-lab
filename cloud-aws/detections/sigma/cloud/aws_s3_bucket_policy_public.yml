@@ -2,10 +2,11 @@ title: AWS S3 bucket policy allows public principal
 id: 85a95ed4-aa66-4299-9fc1-69bd2db4f43e
 status: experimental
 description: >-
-  A bucket policy or ACL was written that allows public access: an Allow
-  statement with Principal "*" (or Principal.AWS containing "*"), or a public /
-  authenticated-read canned ACL. Deny statements and failed API calls are
-  excluded.
+  A bucket policy, ACL, or public-access-block change exposed a bucket publicly.
+  The rule requires an Allow statement for policy principals, excludes Deny
+  statements and failed API calls, and covers canned ACLs, ACL XML grant URIs
+  (AllUsers / AuthenticatedUsers), DeletePublicAccessBlock, and a public-access
+  block configuration with any protection disabled.
 references:
   - https://attack.mitre.org/techniques/T1530/
 author: SOC lab
@@ -27,6 +28,14 @@ detection:
     eventName: PutBucketPolicy
     requestParameters.bucketPolicy.Statement.Effect: Allow
     requestParameters.bucketPolicy.Statement.Principal.AWS: '\*'
+  selection_policy_string:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPolicy
+    requestParameters.bucketPolicy|contains|all:
+      - '"Effect"'
+      - '"Allow"'
+      - '"Principal"'
+      - '"*"'
   selection_acl:
     eventSource: s3.amazonaws.com
     eventName: PutBucketAcl
@@ -34,9 +43,38 @@ detection:
       - public-read
       - public-read-write
       - authenticated-read
+  selection_acl_xml:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketAcl
+    requestParameters.AccessControlPolicy.AccessControlList.Grant.Grantee.URI|contains:
+      - AllUsers
+      - AuthenticatedUsers
+  selection_public_access_block_deleted:
+    eventSource: s3.amazonaws.com
+    eventName: DeletePublicAccessBlock
+  selection_pab_acl:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPublicAccessBlock
+    requestParameters.publicAccessBlockConfiguration.BlockPublicAcls: false
+  selection_pab_ignore:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPublicAccessBlock
+    requestParameters.publicAccessBlockConfiguration.IgnorePublicAcls: false
+  selection_pab_policy:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPublicAccessBlock
+    requestParameters.publicAccessBlockConfiguration.BlockPublicPolicy: false
+  selection_pab_restrict:
+    eventSource: s3.amazonaws.com
+    eventName: PutBucketPublicAccessBlock
+    requestParameters.publicAccessBlockConfiguration.RestrictPublicBuckets: false
   filter_failed:
     errorCode|exists: true
-  condition: (selection_policy or selection_policy_aws or selection_acl) and not filter_failed
+  condition: >-
+    (selection_policy or selection_policy_aws or selection_policy_string or
+     selection_acl or selection_acl_xml or selection_public_access_block_deleted or
+     selection_pab_acl or selection_pab_ignore or selection_pab_policy or
+     selection_pab_restrict) and not filter_failed
 falsepositives:
   - Intentionally public static website buckets
   - Break-glass access to a public dataset

@@ -1,4 +1,4 @@
-﻿# Screenshot manifest
+# Screenshot manifest
 
 Inventory of `screenshots/` in this repo. Updated 2026-12-04 after renaming and
 re-capturing the low-resolution set. No image was cropped or edited by hand.

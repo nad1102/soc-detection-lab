@@ -2,6 +2,7 @@ param(
   [string]$Profile = "soclab-sandbox",
   [string]$Region = "ap-southeast-2",
   [string]$User = "soclab-attacker-test",
+  [string]$Role = "soclab-test-role",
   [string]$Trail = "soclab-mgmt-trail",
   [string]$PublicBucket,
   [switch]$Execute
@@ -16,9 +17,13 @@ $ErrorActionPreference = "Stop"
 
 function Invoke-Aws {
   param([Parameter(ValueFromRemainingArguments = $true)][string[]]$AwsArgs)
+  $previousEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   $output = & aws @AwsArgs --profile $Profile --region $Region 2>&1
-  if ($LASTEXITCODE -ne 0) {
-    throw "aws failed ($LASTEXITCODE): $($AwsArgs -join ' ') :: $($output -join ' ')"
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $previousEap
+  if ($code -ne 0) {
+    throw "aws failed ($code): $($AwsArgs -join ' ') :: $($output -join ' ')"
   }
   return $output
 }
@@ -41,7 +46,7 @@ $s5Status = if ($PublicBucket) {
 
 Write-Host "S1: create user + access key"
 Write-Host "S2: attach AdministratorAccess"
-Write-Host "S3: create/assume soclab-test-role"
+Write-Host "S3: create/assume $Role"
 Write-Host "S4: stop/start CloudTrail"
 Write-Host $s5Status
 
@@ -90,20 +95,20 @@ try {
     )
   }
   $trustPath = Join-Path $env:TEMP ("soclab-trust-" + [guid]::NewGuid().ToString("N") + ".json")
-  [System.IO.File]::WriteAllText($trustPath, ($trust | ConvertTo-Json -Depth 8), [System.Text.UTF8Encoding]::new($false))
+  [System.IO.File]::WriteAllText($trustPath, ($trust | ConvertTo-Json -Depth 8 -Compress), [System.Text.UTF8Encoding]::new($false))
 
-  if (-not (Test-Aws iam get-role --role-name soclab-test-role)) {
-    Invoke-Aws iam create-role --role-name soclab-test-role `
+  if (-not (Test-Aws iam get-role --role-name $Role)) {
+    Invoke-Aws iam create-role --role-name $Role `
       --assume-role-policy-document "file://$trustPath" | Out-Null
-    Write-Host "created role soclab-test-role"
+    Write-Host "created role $Role"
   } else {
-    Invoke-Aws iam update-assume-role-policy --role-name soclab-test-role `
+    Invoke-Aws iam update-assume-role-policy --role-name $Role `
       --policy-document "file://$trustPath" | Out-Null
-    Write-Host "updated trust policy for soclab-test-role"
+    Write-Host "updated trust policy for $Role"
   }
 
   # IAM is eventually consistent: retry AssumeRole instead of failing once.
-  $roleArn = "arn:aws:iam::${account}:role/soclab-test-role"
+  $roleArn = "arn:aws:iam::${account}:role/$Role"
   $assumed = $false
   for ($attempt = 1; $attempt -le 6; $attempt++) {
     $previousEap = $ErrorActionPreference
@@ -144,7 +149,7 @@ try {
     }
     $publicPath = Join-Path $env:TEMP ("soclab-public-" + [guid]::NewGuid().ToString("N") + ".json")
     try {
-      [System.IO.File]::WriteAllText($publicPath, ($publicPolicy | ConvertTo-Json -Depth 8), [System.Text.UTF8Encoding]::new($false))
+      [System.IO.File]::WriteAllText($publicPath, ($publicPolicy | ConvertTo-Json -Depth 8 -Compress), [System.Text.UTF8Encoding]::new($false))
       Invoke-Aws s3api put-bucket-policy --bucket $PublicBucket --policy "file://$publicPath" | Out-Null
       Write-Host "put public read policy on $PublicBucket"
     } finally {

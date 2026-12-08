@@ -1,7 +1,7 @@
 # Portfolio summary — SOC detection lab
 
 Windows lab: five scenarios, five rules, eight hunting queries. Cloud lab: six
-CloudTrail rules, 29 positive/negative tests. Numbers below are measured, not
+CloudTrail rules, 37 positive/negative tests. Numbers below are measured, not
 estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
@@ -25,17 +25,21 @@ estimated.
 
 - 6 Sigma rules: ConsoleLogin no-MFA, IAM access key, AdministratorAccess,
   CloudTrail StopLogging/DeleteTrail, UpdateTrail, public S3 policy/ACL.
-- 29/29 positive/negative tests; 5 rules validated with real events and 1 with a
+- 37/37 positive/negative tests; 5 rules validated with real events and 1 with a
   real-event fixture plus an exact Sigma-to-Elastic converted query.
 - Windows rules: 19/19 JSON logic fixtures and 18/18 live Elastic queries/EQL
-  (R4 uses a cardinality equivalent, not the New Terms engine).
+  (R4 uses a cardinality equivalent in that suite; the real New Terms engine is
+  validated separately by `tests/elastic/run-new-terms-test.ps1`, 3 expected
+  alerts and 2 negatives).
 - Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`;
   snapshot 85 docs, fixed main 87 docs, validation v2 87 docs; aliases
   `cloudtrail-aws-main` and `cloudtrail-aws-current`.
 - The S3 rule previously matched the CloudTrail service principal because `*` is
   a Sigma wildcard. It now requires `Effect: Allow`, uses a literal `\*`, covers
-  `Principal.AWS` arrays and `authenticated-read`, and excludes `Deny`
-  statements; the negative tests prove the fix.
+  `Principal.AWS` arrays, ACL XML `AllUsers` / `AuthenticatedUsers`,
+  `authenticated-read`, `DeletePublicAccessBlock`, a disabled
+  `PutBucketPublicAccessBlock`, and a raw JSON-string policy; `Deny` statements
+  and failed calls are negative tests.
 - GitHub Actions validates both Sigma directories and runs both JSON suites.
 
 ## Honest limitations
@@ -48,10 +52,10 @@ estimated.
 - Scenario 3/4 screenshots are a partial set (2 of 5).
 - Atomic executor broken; Windows rule logic is covered by JSON fixtures, live
   emulation was manual.
-- The S3 rule does not yet parse ACL XML `AccessControlPolicy` grant URIs,
-  `DeletePublicAccessBlock` / `PutBucketPublicAccessBlock`, or a bucket policy
-  stored as a raw JSON string; these gaps are documented in
-  `cloud-aws/coverage.md`.
+- The raw-string S3 policy branch is best-effort: a mixed policy containing both
+  `Allow` and `Deny` statements with a wildcard principal will alert and needs
+  triage. `05-ingest-elk.ps1` normalizes a string policy to an object before
+  indexing because `flattened` rejects a string value.
 - The trail was switched to single-region and stopped after capture.
 - Cloud helper scripts create/delete real AWS resources; review before using
   `-Execute`.

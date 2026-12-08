@@ -15,7 +15,7 @@ soc-detection-lab/
 ├─ reports/report-3.md · report-template.md · case-study-windows-01.md
 ├─ tests/windows/ · tests/run-windows-tests.ps1
 ├─ tests/elastic/ · tests/elastic/run-elastic-tests.ps1
-└─ cloud-aws/ (6 Sigma rules, 29 tests, scripts, evidence, case study)
+└─ cloud-aws/ (6 Sigma rules, 37 tests, scripts, evidence, case study)
 ```
 
 Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
@@ -77,7 +77,7 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 # Windows rules: JSON logic + sliding-window edge cases (19 cases)
 pwsh -File tests\run-windows-tests.ps1
 
-# Cloud rules: 6 CloudTrail rules, 29 positive/negative cases
+# Cloud rules: 6 CloudTrail rules, 37 positive/negative cases
 pwsh -File cloud-aws\tests\run-tests.ps1
 
 # Optional: run Windows rules against the live ELK lab (18 cases, not CI)
@@ -88,9 +88,10 @@ The Windows JSON suite covers R1/R2 sliding windows (including >window
 negatives and lowercase R2 keywords), the R3 multi-user/multi-IP/timeout/LogonType
 10 cases, the R4 first-seen-country logic and the R5 process-creation rule
 (19/19 cases). The live ELK suite executes the same queries/EQL against Elastic
-(18/18 cases; R4 is a cardinality equivalent, not the New Terms engine; R3 and R5
-read their EQL from the rule files). The cloud suite covers six CloudTrail rules
-(29/29 cases). GitHub Actions validates both Sigma directories and runs the JSON
+(18/18 cases; R4 is a cardinality equivalent in the fast suite, and the real New
+Terms engine is validated separately by `tests/elastic/run-new-terms-test.ps1`;
+R3 and R5 read their EQL from the rule files). The cloud suite covers six CloudTrail rules
+(37/37 cases). GitHub Actions validates both Sigma directories and runs the JSON
 suites on every push and pull request.
 
 ## What I can do for you
@@ -110,8 +111,10 @@ suites on every push and pull request.
 - No licensed Office on the host; scenario 4 uses public telemetry.
 - Elastic audit logging is unavailable on the Basic license and is disabled.
 - Scenario 3/4 screenshots are a partial set (2 of 5 each).
-- R4 fixture is synthetic; R4's Elastic execution test uses country cardinality,
-  not the Kibana New Terms engine.
+- R4 fixture is synthetic; the fast Elastic suite uses country cardinality, while
+  the real Kibana New Terms engine is covered by
+  `tests/elastic/run-new-terms-test.ps1` (3 expected alerts, failed-login and
+  repeat negatives).
 - R1/R2 windows have ≥15 events, R4 fixture trace has 2.
 
 ## Cloud lab

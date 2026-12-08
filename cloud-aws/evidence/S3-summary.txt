@@ -1,1 +1,1 @@
-﻿event: AssumeRole role soclab-test-role (denied then success)
+event: AssumeRole role soclab-test-role (denied then success)

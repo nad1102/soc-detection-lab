@@ -80,7 +80,7 @@ if ($DeleteBucket -and $Bucket) {
         if ($m) { $objects += @{ Key = $m.Key; VersionId = $m.VersionId } }
       }
       if ($objects.Count -eq 0) { break }
-      $payload = @{ Objects = $objects; Quiet = $true } | ConvertTo-Json -Depth 5
+      $payload = @{ Objects = $objects; Quiet = $true } | ConvertTo-Json -Depth 5 -Compress
       [System.IO.File]::WriteAllText($deletePath, $payload, [System.Text.UTF8Encoding]::new($false))
       aws s3api delete-objects --bucket $Bucket --delete "file://$deletePath" `
         --profile $Profile --region $Region | Out-Null

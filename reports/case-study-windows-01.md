@@ -63,5 +63,5 @@ Office add-in that launches a helper would still need triage.
 - Move the R3/R5 EQL strings into a CI-tested fixture runner; the live Elastic
   suite currently requires the lab cluster.
 - Add a second negative sample for R5 from a signed Office add-in.
-- Replace the R4 cardinality test with the New Terms engine once a tenant with
-  enough sign-in history is available.
+- Re-run the R4 New Terms engine test against a real tenant with 30 days of
+  sign-in history; the engine-level test already passes on the synthetic index.

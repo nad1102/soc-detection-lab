@@ -4,7 +4,7 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with six Sigma rules, 29 test
+identity, logging and S3 behaviours, and ended with six Sigma rules, 37 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -13,7 +13,7 @@ ingest could not map.
 - Six Sigma rules: ConsoleLogin without MFA, IAM access key created,
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
   and a public S3 bucket policy or ACL.
-- 29 positive/negative tests; 29/29 pass.
+- 37 positive/negative tests; 37/37 pass.
 - Five rules validated with real events: admin policy, access key, StopLogging,
   UpdateTrail, ConsoleLogin.
 - One rule validated with a real-event fixture and an exact ELK converted query:
@@ -45,11 +45,13 @@ requestParameters.bucketPolicy.Statement.Principal: '\*'
 ```
 
 I also split `PutBucketAcl` into its own selection with `public-read` /
-`public-read-write` / `authenticated-read`, added a `Principal.AWS` branch
-(including arrays), and filtered failed API calls with
-`errorCode|exists: true`. A `Deny` statement with a wildcard principal (for
-example TLS enforcement) now has an explicit negative test, together with the
-CloudTrail service-principal policy.
+`public-read-write` / `authenticated-read`, added an ACL XML grant-URI branch
+(`AllUsers` / `AuthenticatedUsers`, object and array), a `Principal.AWS` branch
+(including arrays), `DeletePublicAccessBlock`, a disabled
+`PutBucketPublicAccessBlock`, and a raw JSON-string policy branch. Failed API
+calls are filtered with `errorCode|exists: true`; `Deny` statements and failed
+calls have explicit negative tests, together with the CloudTrail
+service-principal policy.
 
 ## Problem 2: a polymorphic field that disappeared on ingest
 
@@ -61,23 +63,26 @@ I created `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`,
 reindexed the 85 documents, and replayed the real public-policy fixture. I then
 ran the exact `sigma convert -t lucene --without-pipeline` query: it returned 1
 match; the query combining public principal with the CloudTrail service
-principal returned 0.
+principal returned 0. A later full fixture set (19 S3 events) returns 11
+positives and 0 negatives with the expanded query. `05-ingest-elk.ps1` also
+normalizes a raw-string `bucketPolicy` to an object before indexing, because
+`flattened` rejects a string value.
 
 This is the part I would highlight in an interview: a rule that converts is not
 a rule that works. The mapping and the negative test are part of the detection.
 
-## Problem 3: ConsoleLogin was in the wrong region
+## Problem 3: ConsoleLogin appeared in the trail home region
 
-The no-MFA rule was initially pending because `ConsoleLogin` was not in
-`us-east-1`.
-After a real console login with a temporary IAM user, the event appeared in
+The no-MFA rule was initially pending because I looked for `ConsoleLogin` in
+`us-east-1`. The rule itself is region-agnostic; the event appeared in
 `ap-southeast-2`, the trail home region. I captured the redacted event, indexed
 it into v2, and confirmed the query returned 1 match. The temporary user was
-deleted afterwards.
+deleted afterwards. The synthetic `console-login-no-mfa.json` fixture uses
+`us-east-1`, so both regions are covered.
 
 ## Result
 
-- 6 rules, 29/29 tests, 0 test failures.
+- 6 rules, 37/37 tests, 0 test failures.
 - 5 real-event rules, 1 real-event replay.
 - S3 public query: 1 match; CloudTrail service-principal negative: 0.
 - ConsoleLogin no-MFA query: 1 match.
@@ -89,5 +94,5 @@ deleted afterwards.
 - Add data events (S3 object-level, Lambda) only if the cost is justified.
 - Move the v2 mapping into a reusable ingest pipeline instead of a one-off index.
 - Add a small ATT&CK coverage view and a rule-retirement policy.
-- Parse ACL XML `AccessControlPolicy` grant URIs and
-  `PutBucketPublicAccessBlock` events in the S3 rule.
+- Add a triage note for mixed Allow + Deny raw-string policies, which the
+  best-effort string branch can flag.

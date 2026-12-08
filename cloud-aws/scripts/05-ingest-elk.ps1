@@ -53,8 +53,23 @@ for ($i = 0; $i -lt $lines.Count; $i += 500) {
   $chunk = @($lines[$i..([Math]::Min($i + 499, $lines.Count - 1))])
   $bulk = New-Object System.Text.StringBuilder
   foreach ($line in $chunk) {
+    # CloudTrail sometimes stores bucketPolicy as a JSON string. Elasticsearch
+    # `flattened` requires an object, so normalize the string before indexing.
+    $obj = $line | ConvertFrom-Json
+    $requestParameters = $obj.PSObject.Properties["requestParameters"]
+    if ($requestParameters -and $requestParameters.Value) {
+      $bucketPolicy = $requestParameters.Value.PSObject.Properties["bucketPolicy"]
+      if ($bucketPolicy -and $bucketPolicy.Value -is [string] -and $bucketPolicy.Value.Trim().StartsWith("{")) {
+        try {
+          $requestParameters.Value.bucketPolicy = $bucketPolicy.Value | ConvertFrom-Json
+        } catch {
+          # Leave malformed strings untouched; the bulk response will report it.
+        }
+      }
+    }
+    $normalized = $obj | ConvertTo-Json -Compress -Depth 40
     [void]$bulk.AppendLine('{"index":{"_index":"' + $Index + '"}}')
-    [void]$bulk.AppendLine($line)
+    [void]$bulk.AppendLine($normalized)
   }
   $body = $bulk.ToString()
   $response = Invoke-RestMethod -Uri "$Elastic/_bulk?refresh=false" `
