@@ -17,7 +17,7 @@ real fixtures, synthetic edge cases and Elastic.
 
 | Rule | Technique | Status |
 |---|---|---|
-| `aws_console_login_no_mfa.yml` | T1078.004 | PENDING real event; synthetic positive + negative pass |
+| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + negative (event in `ap-southeast-2`) |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
@@ -42,12 +42,14 @@ on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 - `evidence/kibana-discover-cloudtrail.png` - Discover on `cloudtrail-aws-*`.
 - `evidence/kibana-v2-public-match.png` - v2 query, public policy match = 1.
 - `evidence/kibana-v2-public-negative.png` - v2 query, public + CloudTrail principal = 0.
+- `evidence/kibana-v2-console-match.png` - v2 query, ConsoleLogin no-MFA match = 1.
+- `evidence/raw/console-login-2026-12-08.ndjson` - redacted real ConsoleLogin event.
 - `evidence/hashes.txt` - SHA256 manifest for key files.
 
 ## Limitations
 
-- `ConsoleLogin` real event was not generated; the no-MFA rule is validated with
-  synthetic fixtures only.
+- `ConsoleLogin` was recorded in `ap-southeast-2`, not `us-east-1`; use the
+  trail home region for console sign-in events in this account.
 - The public bucket-policy event was dropped on the original ingest because of a
   mapping conflict. It is validated in the separate `cloudtrail-aws-2026.12-v2`
   index with `bucketPolicy` mapped as `flattened`; the v2 validation index has

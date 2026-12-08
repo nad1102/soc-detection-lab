@@ -8,10 +8,10 @@ access key). CloudTrail delivered 55 records to S3, 38 records via
 lookup. After deduplication by `eventID`, 85 unique documents were indexed into
 Elastic `cloudtrail-aws-2026.12`.
 
-Three rules were validated with real events, one with a real fixture and an ELK
-v2 replay, one with synthetic events, and one remains pending a real ConsoleLogin
-event. A false positive in the S3 public policy rule was found during review and
-fixed before commit.
+Four rules were validated with real events, one with a real fixture and an ELK
+v2 replay, and one with synthetic events. All six rules have positive and
+negative tests. A false positive in the S3 public policy rule was found during
+review and fixed before commit.
 
 ## Scope
 
@@ -31,6 +31,7 @@ fixed before commit.
 | **Raw total** | **96** |
 | **Unique by eventID / indexed** | **85** |
 | Duplicates removed | 11 |
+| v2 validation index | 87 (85 reindexed + S3 replay + ConsoleLogin replay) |
 
 The raw S3 NDJSON is a partial snapshot ending at 16:12:36; S2-S5 and S1b are
 present in the index via `lookup-events`. Account ID, access keys and source IPs
@@ -46,12 +47,13 @@ are redacted.
 | S3 | 16:12:42-16:13:20 | AssumeRole | first denied, then success |
 | S4 | 16:13:20-16:13:27 | StopLogging / StartLogging | trail test |
 | S5 | 16:13:27-16:13:34 | PutBucketPolicy | public read on test bucket |
+| S6 | 2026-12-08 02:05:12 | ConsoleLogin | real no-MFA login, `ap-southeast-2` |
 
 ## Detection results
 
 | Rule | Result | ELK hits | Notes |
 |---|---|---:|---|
-| ConsoleLogin no MFA | PENDING | 0 | Synthetic positive/negative only |
+| ConsoleLogin no MFA | PASS real | 1 | Event recorded in `ap-southeast-2` |
 | IAM access key created | PASS real | 3 | Event found in `us-east-1` |
 | Admin policy attached | PASS real | 1 | AdministratorAccess |
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
@@ -72,7 +74,8 @@ are redacted.
 
 ## Gaps and limitations
 
-- No real ConsoleLogin event; the no-MFA rule is synthetic-only.
+- ConsoleLogin was recorded in `ap-southeast-2`, not `us-east-1`; query the trail
+  home region for this account.
 - The main index dropped `requestParameters.bucketPolicy` because of a mapping
   conflict (object vs string). The S3 rule query is validated in
   `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`, using a

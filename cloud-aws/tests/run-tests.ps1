@@ -30,6 +30,7 @@ $cases = @(
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy.json"; expect = $false; note = "trail policy negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-public.json"; expect = $true; note = "public ACL synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-private.json"; expect = $false; note = "private ACL negative" },
+  @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-no-mfa.json"; expect = $true; note = "no MFA synthetic" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-mfa.json"; expect = $false; note = "MFA negative" }
 )
