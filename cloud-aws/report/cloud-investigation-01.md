@@ -17,7 +17,7 @@ review and fixed before commit.
 
 - AWS account: sandbox (`<ACCOUNT_ID>`), primary region `ap-southeast-2`.
 - Trail: `soclab-mgmt-trail`, multi-region during capture; switched to
-  single-region after evidence capture.
+  single-region and stopped after evidence capture.
 - Time: 2026-12-07 16:01-16:20 UTC.
 - Budget: `soclab-zero-spend` ($1 limit, $0.01 alert threshold).
 

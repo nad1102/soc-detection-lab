@@ -10,6 +10,7 @@ real fixtures, synthetic edge cases and Elastic.
 - CloudTrail `soclab-mgmt-trail` -> S3 `aws-cloudtrail-logs-<account>-d5f347da`.
 - The trail was **multi-region during evidence capture** (to include IAM global
   events in `us-east-1`), then switched to **single-region** after capture.
+  Logging was stopped after evidence export.
 - Elastic 8.17 index `cloudtrail-aws-2026.12` (85 docs), data view
   `cloudtrail-aws-*`.
 
