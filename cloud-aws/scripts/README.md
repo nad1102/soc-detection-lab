@@ -64,13 +64,13 @@ aws cloudtrail start-logging --name soclab-mgmt-trail --profile soclab-sandbox
 powershell -File tests\run-tests.ps1
 ```
 
-The runner has 22 positive/negative cases, uses `$PSScriptRoot` for the repo
+The runner has 26 positive/negative cases, uses `$PSScriptRoot` for the repo
 root and accepts `SIGMA_CLI` from the environment. GitHub Actions runs the same
 suite on push and pull request.
 
-For ELK validation, use the `cloudtrail-aws-current` alias (v2, 87 docs) and the
-`cloudtrail-aws` index template; the main index `cloudtrail-aws-2026.12` remains
-the 85-doc source snapshot.
+For ELK validation, use `cloudtrail-aws-main` (fixed main, 85 docs) or
+`cloudtrail-aws-current` (v2, 87 docs) and the `cloudtrail-aws` index template;
+`cloudtrail-aws-2026.12` remains the immutable 85-doc source snapshot.
 
 ## 6. Cleanup
 

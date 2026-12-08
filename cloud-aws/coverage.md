@@ -12,4 +12,4 @@
 Tested: 5 rules with real events (admin policy, access key, StopLogging,
 UpdateTrail, ConsoleLogin) and 1 rule with a real fixture plus an ELK v2
 converted query (S3 public policy). All six rules have at least one positive and
-one negative test; the suite has 22 cases.
+one negative test; the suite has 26 cases.

@@ -4,7 +4,7 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with six Sigma rules, 22 test
+identity, logging and S3 behaviours, and ended with six Sigma rules, 26 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -13,7 +13,7 @@ ingest could not map.
 - Six Sigma rules: ConsoleLogin without MFA, IAM access key created,
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
   and a public S3 bucket policy or ACL.
-- 22 positive/negative tests; 22/22 pass.
+- 26 positive/negative tests; 26/26 pass.
 - Five rules validated with real events: admin policy, access key, StopLogging,
   UpdateTrail, ConsoleLogin.
 - One rule validated with a real-event fixture and an exact ELK converted query:
@@ -72,7 +72,7 @@ deleted afterwards.
 
 ## Result
 
-- 6 rules, 22/22 tests, 0 test failures.
+- 6 rules, 26/26 tests, 0 test failures.
 - 5 real-event rules, 1 real-event replay.
 - S3 public query: 1 match; CloudTrail service-principal negative: 0.
 - ConsoleLogin no-MFA query: 1 match.

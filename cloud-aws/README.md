@@ -11,11 +11,14 @@ real fixtures, synthetic edge cases and Elastic.
 - The trail was **multi-region during evidence capture** (to include IAM global
   events in `us-east-1`), then switched to **single-region** after capture.
   Logging was stopped after evidence export.
-- Elastic 8.17 main index `cloudtrail-aws-2026.12` (85 docs); validation index
-  `cloudtrail-aws-2026.12-v2` (87 docs) with `bucketPolicy` mapped as
-  `flattened`.
-- Alias `cloudtrail-aws-current` -> v2; index template `cloudtrail-aws` keeps the
-  flattened mapping for future indices; data view `CloudTrail current (v2)`.
+- Elastic 8.17 snapshot `cloudtrail-aws-2026.12` (85 docs, immutable original
+  ingest); fixed main `cloudtrail-aws-2026.12-main` (85 docs) with
+  `bucketPolicy` mapped as `flattened`.
+- Validation index `cloudtrail-aws-2026.12-v2` (87 docs: 85 + S3 replay +
+  ConsoleLogin replay).
+- Aliases: `cloudtrail-aws-main` -> fixed main; `cloudtrail-aws-current` -> v2.
+- Index template `cloudtrail-aws` keeps the flattened mapping for future indices.
+- Data views: `CloudTrail main (fixed)` and `CloudTrail current (v2)`.
 
 ## Rules (6)
 
@@ -36,7 +39,7 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 22 positive and
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 26 positive and
 negative cases and exits non-zero on failure. GitHub Actions runs the same suite
 on every push and pull request (`.github/workflows/detections.yml`).
 
@@ -61,10 +64,11 @@ on every push and pull request (`.github/workflows/detections.yml`).
 
 - `ConsoleLogin` was recorded in `ap-southeast-2`, not `us-east-1`; use the
   trail home region for console sign-in events in this account.
-- The public bucket-policy event was dropped on the original ingest because of a
-  mapping conflict. It is validated in `cloudtrail-aws-2026.12-v2` (87 docs: 85
-  reindexed + S3 replay + ConsoleLogin replay) with `bucketPolicy` mapped as
-  `flattened`. Use the `cloudtrail-aws-current` alias for dashboards.
+- The original snapshot `cloudtrail-aws-2026.12` dropped `bucketPolicy` because
+  of a mapping conflict. The fixed main index `cloudtrail-aws-2026.12-main`
+  (85 docs) and validation v2 (87 docs) both map it as `flattened`. Use the
+  `cloudtrail-aws-main` alias for the fixed main, or `cloudtrail-aws-current`
+  for the replay validation index.
 - The trail was switched to single-region and stopped after evidence capture.
   Future IAM and ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events` in the relevant home region.

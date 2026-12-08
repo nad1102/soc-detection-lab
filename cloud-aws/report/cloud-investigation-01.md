@@ -10,7 +10,7 @@ Elastic `cloudtrail-aws-2026.12`.
 
 Five rules were validated with real events, and one with a real fixture plus an
 ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 22 cases. A false positive in the S3 public policy rule was found
+suite has 26 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -31,6 +31,7 @@ during review and fixed before commit.
 | **Raw total** | **96** |
 | **Unique by eventID / indexed** | **85** |
 | Duplicates removed | 11 |
+| Fixed main index | 85 (`cloudtrail-aws-2026.12-main`, bucketPolicy flattened) |
 | v2 validation index | 87 (85 reindexed + S3 replay + ConsoleLogin replay) |
 
 The raw S3 NDJSON is a partial snapshot ending at 16:12:36; S2-S5 and S1b are
@@ -77,11 +78,12 @@ are redacted.
 
 - ConsoleLogin was recorded in `ap-southeast-2`, not `us-east-1`; query the trail
   home region for this account.
-- The main index dropped `requestParameters.bucketPolicy` because of a mapping
-  conflict (object vs string). The S3 rule query is validated in
-  `cloudtrail-aws-2026.12-v2` (87 docs: 85 reindexed + S3 replay + ConsoleLogin
-  replay) with `bucketPolicy` mapped as `flattened`. The `cloudtrail-aws-current`
-  alias and `cloudtrail-aws` template keep this mapping for future indices.
+- The original snapshot dropped `requestParameters.bucketPolicy` because of a
+  mapping conflict (object vs string). The fixed main index
+  `cloudtrail-aws-2026.12-main` (85 docs, alias `cloudtrail-aws-main`) maps it as
+  `flattened`; the validation index v2 (87 docs) also maps it and contains the
+  S3/ConsoleLogin replays. The `cloudtrail-aws` template keeps the mapping for
+  future indices.
 - The trail is single-region and stopped after capture; future IAM/ConsoleLogin
   global events must be queried in the relevant home region.
 - `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard

@@ -1,7 +1,7 @@
-# Portfolio summary — SOC detection lab
+# Portfolio summary â€” SOC detection lab
 
 Windows lab: five scenarios, five rules, eight hunting queries. Cloud lab: six
-CloudTrail rules, 22 positive/negative tests. Numbers below are measured, not
+CloudTrail rules, 26 positive/negative tests. Numbers below are measured, not
 estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
@@ -15,18 +15,20 @@ estimated.
 ## Key results
 
 - 5 detections (R1, R2, R3, R4, R5); R1/R2 threshold, R3 EQL, R4 New Terms, R5 query.
-- 8 queries: Q1 220 · Q2 79 · Q3 6 · Q4 503 · Q5 1 · Q6 19 · Q7 4/2 · Q8 1/1.
-- Campaign: 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident.
-- Tuning: R2 48 → 14 (same 24h data); R3 0 → 4 sequences after accepting LogonType 3.
+- 8 queries: Q1 220 Â· Q2 79 Â· Q3 6 Â· Q4 503 Â· Q5 1 Â· Q6 19 Â· Q7 4/2 Â· Q8 1/1.
+- Campaign: 5,654 events â†’ 68 alerts (R1 20, R2 48) = 8.5 alerts/incident.
+- Tuning: R2 48 â†’ 14 (same 24h data); R3 0 â†’ 4 sequences after accepting LogonType 3.
 - Gaps: 2.109 s clean logon; 637.58 s lockout.
-- 10 alerts traced end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
+- 10 alerts traced end-to-end (4Ã—R1, 3Ã—R3, 2Ã—R2, 1Ã—R4).
 
 ## Cloud lab (AWS CloudTrail)
 
 - 6 Sigma rules: ConsoleLogin no-MFA, IAM access key, AdministratorAccess,
   CloudTrail StopLogging/DeleteTrail, UpdateTrail, public S3 policy/ACL.
-- 22/22 positive/negative tests; 5 rules validated with real events and 1 with a
+- 26/26 positive/negative tests; 5 rules validated with real events and 1 with a
   real-event fixture plus an exact Sigma-to-Elastic converted query.
+- Windows rules: 10/10 JSON logic fixtures and 10/10 live Elastic queries/EQL
+  (R4 uses a cardinality equivalent, not the New Terms engine).
 - Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`; main
   index 85 docs, validation index v2 87 docs; alias `cloudtrail-aws-current`.
 - The S3 rule first matched the CloudTrail service principal because `*` is a
@@ -43,7 +45,8 @@ estimated.
 - Scenario 3/4 screenshots are a partial set (2 of 5).
 - Atomic executor broken; Windows rule logic is covered by JSON fixtures, live
   emulation was manual.
-- Cloud main index `cloudtrail-aws-2026.12` lacks the `bucketPolicy` mapping; use
-  the `cloudtrail-aws-current` alias (v2) for S3 policy queries.
+- The original cloud snapshot lacks the `bucketPolicy` mapping; use
+  `cloudtrail-aws-main` (fixed 85-doc index) or `cloudtrail-aws-current` (v2)
+  for S3 policy queries.
 - Cloud helper scripts create/delete real AWS resources; review before using
   `-Execute`.
