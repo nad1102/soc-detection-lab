@@ -4,11 +4,11 @@ deleted user soclab-attacker-test
 deleted role soclab-test-role
 deleted bucket soclab-public-test-62048
 deleted user soclab-console-test (login profile removed)
-deleted IAM admin access key (CLI profile soclab-sandbox is now stale)
+rotated IAM admin access key (old key deleted 2026-12-08; new key active)
 
 retained trail soclab-mgmt-trail (single-region; logging stopped after evidence capture)
 retained bucket aws-cloudtrail-logs-<account>-d5f347da (evidence, lifecycle 7d)
 retained budget soclab-zero-spend (limit $1, alert $0.01)
-retained IAM user soclab-admin (no access keys; console/admin via root)
+retained IAM user soclab-admin (1 active access key; console access disabled)
 
 note: trail was multi-region during evidence capture; switched to single-region after.
