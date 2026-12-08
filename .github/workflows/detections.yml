@@ -30,7 +30,7 @@ jobs:
       - name: Secret pattern scan
         shell: bash
         run: |
-          if git grep -n -I -E "AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|SecretAccessKey|aws_secret_access_key" $(git rev-list --all); then
+          if git grep -n -I -E "AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|SecretAccessKey|aws_secret_access_key" $(git rev-list --all) -- . ':(exclude).github/workflows/*'; then
             echo "secret pattern found in history"
             exit 1
           else
