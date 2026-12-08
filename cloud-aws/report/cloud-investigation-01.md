@@ -9,9 +9,9 @@ lookup. After deduplication by `eventID`, 85 unique documents were indexed into
 Elastic `cloudtrail-aws-2026.12`.
 
 Four rules were validated with real events, one with a real fixture and an ELK
-v2 replay, and one with synthetic events. All six rules have positive and
-negative tests. A false positive in the S3 public policy rule was found during
-review and fixed before commit.
+v2 converted query, and one with synthetic events. All six rules have positive
+and negative tests; the suite has 21 cases. A false positive in the S3 public
+policy rule was found during review and fixed before commit.
 
 ## Scope
 
@@ -58,7 +58,7 @@ are redacted.
 | Admin policy attached | PASS real | 1 | AdministratorAccess |
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
 | CloudTrail updated | PASS synthetic | 0 | No real UpdateTrail fixture yet |
-| S3 public policy | PASS local + ELK v2 replay | 1 | v2 replay; negative query = 0 |
+| S3 public policy | PASS local + ELK converted query | 1 | `sigma convert` Lucene; negative = 0 |
 
 ## Tuning notes
 
@@ -78,13 +78,16 @@ are redacted.
   home region for this account.
 - The main index dropped `requestParameters.bucketPolicy` because of a mapping
   conflict (object vs string). The S3 rule query is validated in
-  `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`, using a
-  replay of the real fixture (`_id=s3-public-replay`). The v2 validation index
-  has 86 docs (85 reindexed + 1 replay).
-- The trail is single-region after capture; future IAM/ConsoleLogin global
-  events must be queried from `us-east-1`.
-- `sigma check` 4.1.2 reports four ATT&CK tag warnings; tags follow
-  ATT&CK/SigmaHQ naming and the validator data appears stale.
+  `cloudtrail-aws-2026.12-v2` (87 docs: 85 reindexed + S3 replay + ConsoleLogin
+  replay) with `bucketPolicy` mapped as `flattened`. The `cloudtrail-aws-current`
+  alias and `cloudtrail-aws` template keep this mapping for future indices.
+- `UpdateTrail` is synthetic-only; no real event was captured before the admin
+  key was removed.
+- The trail is single-region and stopped after capture; future IAM/ConsoleLogin
+  global events must be queried in the relevant home region.
+- `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard
+  notices; CI suppresses those two validators intentionally because the tags are
+  ATT&CK-correct and `\*` is a literal.
 - No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned

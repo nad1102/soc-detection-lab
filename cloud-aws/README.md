@@ -11,8 +11,11 @@ real fixtures, synthetic edge cases and Elastic.
 - The trail was **multi-region during evidence capture** (to include IAM global
   events in `us-east-1`), then switched to **single-region** after capture.
   Logging was stopped after evidence export.
-- Elastic 8.17 index `cloudtrail-aws-2026.12` (85 docs), data view
-  `cloudtrail-aws-*`.
+- Elastic 8.17 main index `cloudtrail-aws-2026.12` (85 docs); validation index
+  `cloudtrail-aws-2026.12-v2` (87 docs) with `bucketPolicy` mapped as
+  `flattened`.
+- Alias `cloudtrail-aws-current` -> v2; index template `cloudtrail-aws` keeps the
+  flattened mapping for future indices; data view `CloudTrail current (v2)`.
 
 ## Rules (6)
 
@@ -23,7 +26,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1562.008 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1562.008 | PASS synthetic event + negative |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + ELK v2 replay (1 match; negative 0) |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS local real fixture + ELK v2 converted query (1 match; negative 0) |
 
 ## How to run
 
@@ -33,7 +36,9 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 21 positive and
+negative cases and exits non-zero on failure. GitHub Actions runs the same suite
+on every push and pull request (`.github/workflows/detections.yml`).
 
 ## Evidence
 
@@ -44,6 +49,8 @@ on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 - `evidence/kibana-v2-public-match.png` - v2 query, public policy match = 1.
 - `evidence/kibana-v2-public-negative.png` - v2 query, public + CloudTrail principal = 0.
 - `evidence/kibana-v2-console-match.png` - v2 query, ConsoleLogin no-MFA match = 1.
+- `evidence/kibana-v2-sigma-converted-match.png` - exact `sigma convert` Lucene
+  query on v2, match = 1.
 - `evidence/raw/console-login-2026-12-08.ndjson` - redacted real ConsoleLogin event.
 - `evidence/hashes.txt` - SHA256 manifest for key files.
 - `report/case-study-cloud-01.md` - English case study with the wildcard FP,
@@ -54,13 +61,15 @@ on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 - `ConsoleLogin` was recorded in `ap-southeast-2`, not `us-east-1`; use the
   trail home region for console sign-in events in this account.
 - The public bucket-policy event was dropped on the original ingest because of a
-  mapping conflict. It is validated in the separate `cloudtrail-aws-2026.12-v2`
-  index with `bucketPolicy` mapped as `flattened`; the v2 validation index has
-  86 docs (85 reindexed + 1 replay). The main index remains 85 docs.
-- The trail was switched to single-region after evidence capture. Future IAM and
-  ConsoleLogin global events are not in this trail; use
-  `cloudtrail lookup-events --region us-east-1` for those.
-- `sigma check` 4.1.2 reports four ATT&CK tag warnings. The tags follow
-  ATT&CK/SigmaHQ naming; the validator's tag data appears stale for
-  `defense_evasion` and `T1562.008`.
+  mapping conflict. It is validated in `cloudtrail-aws-2026.12-v2` (87 docs: 85
+  reindexed + S3 replay + ConsoleLogin replay) with `bucketPolicy` mapped as
+  `flattened`. Use the `cloudtrail-aws-current` alias for dashboards.
+- `UpdateTrail` is validated with a synthetic event only; no real `UpdateTrail`
+  event was captured before the admin key was removed.
+- The trail was switched to single-region and stopped after evidence capture.
+  Future IAM and ConsoleLogin global events are not in this trail; use
+  `cloudtrail lookup-events` in the relevant home region.
+- `sigma check` 4.1.2 reports four ATT&CK tag warnings and two escaped-wildcard
+  notices (`\*` is intentional). CI runs with `-x attacktag -x
+  escaped_wildcard`; local `sigma check` without exclusions will show them.
 - Account ID, access keys and source IPs are redacted in indexed docs.

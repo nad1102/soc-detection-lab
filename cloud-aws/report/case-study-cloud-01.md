@@ -4,7 +4,7 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with six Sigma rules, 15 test
+identity, logging and S3 behaviours, and ended with six Sigma rules, 21 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -13,14 +13,15 @@ ingest could not map.
 - Six Sigma rules: ConsoleLogin without MFA, IAM access key created,
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
   and a public S3 bucket policy or ACL.
-- 15 positive/negative tests; 15/15 pass.
+- 21 positive/negative tests; 21/21 pass.
 - Four rules validated with real events: admin policy, access key, StopLogging,
   ConsoleLogin.
-- One rule validated with a real-event fixture and an ELK v2 replay: public S3
-  policy.
+- One rule validated with a real-event fixture and an exact ELK converted query:
+  public S3 policy.
 - One rule validated with a synthetic event: UpdateTrail.
 - Main index: 85 unique CloudTrail documents. Validation index v2: 87 documents
-  (85 reindexed + S3 replay + ConsoleLogin replay).
+  (85 reindexed + S3 replay + ConsoleLogin replay); alias
+  `cloudtrail-aws-current` and index template `cloudtrail-aws`.
 
 ## Problem 1: a Sigma wildcard that matched everything
 
@@ -53,9 +54,10 @@ field appeared as both an object and a string. The event was still searchable by
 `eventID`, but the rule query could not use the policy body.
 
 I created `cloudtrail-aws-2026.12-v2` with `bucketPolicy` mapped as `flattened`,
-reindexed the 85 documents, and replayed the real public-policy fixture. The
-public query returned 1 match; the query combining public principal with the
-CloudTrail service principal returned 0.
+reindexed the 85 documents, and replayed the real public-policy fixture. I then
+ran the exact `sigma convert -t lucene --without-pipeline` query: it returned 1
+match; the query combining public principal with the CloudTrail service
+principal returned 0.
 
 This is the part I would highlight in an interview: a rule that converts is not
 a rule that works. The mapping and the negative test are part of the detection.
@@ -70,7 +72,7 @@ deleted afterwards.
 
 ## Result
 
-- 6 rules, 15/15 tests, 0 test failures.
+- 6 rules, 21/21 tests, 0 test failures.
 - 4 real-event rules, 1 real-event replay, 1 synthetic rule.
 - S3 public query: 1 match; CloudTrail service-principal negative: 0.
 - ConsoleLogin no-MFA query: 1 match.

@@ -16,11 +16,11 @@ detection:
   selection_policy:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPolicy
-    requestParameters.bucketPolicy.Statement.Principal|re: '^\*$'
+    requestParameters.bucketPolicy.Statement.Principal: '\*'
   selection_policy_aws:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPolicy
-    requestParameters.bucketPolicy.Statement.Principal.AWS|re: '^\*$'
+    requestParameters.bucketPolicy.Statement.Principal.AWS: '\*'
   selection_acl:
     eventSource: s3.amazonaws.com
     eventName: PutBucketAcl
