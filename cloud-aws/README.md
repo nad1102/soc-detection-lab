@@ -46,6 +46,8 @@ on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH.
 - `evidence/kibana-v2-console-match.png` - v2 query, ConsoleLogin no-MFA match = 1.
 - `evidence/raw/console-login-2026-12-08.ndjson` - redacted real ConsoleLogin event.
 - `evidence/hashes.txt` - SHA256 manifest for key files.
+- `report/case-study-cloud-01.md` - English case study with the wildcard FP,
+  mapping fix and ConsoleLogin region lesson.
 
 ## Limitations
 
