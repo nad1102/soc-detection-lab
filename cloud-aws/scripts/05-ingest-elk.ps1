@@ -17,11 +17,11 @@ if (-not $Password) {
 
 $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${User}:${Password}"))
 $headers = @{ Authorization = "Basic $auth" }
-$lines = Get-Content $File | Where-Object { $_.Trim() -ne "" }
+$lines = @(Get-Content $File | Where-Object { $_.Trim() -ne "" })
 $count = 0
 
 for ($i = 0; $i -lt $lines.Count; $i += 500) {
-  $chunk = $lines[$i..([Math]::Min($i + 499, $lines.Count - 1))]
+  $chunk = @($lines[$i..([Math]::Min($i + 499, $lines.Count - 1))])
   $bulk = New-Object System.Text.StringBuilder
   foreach ($line in $chunk) {
     [void]$bulk.AppendLine('{"index":{"_index":"' + $Index + '"}}')
@@ -31,7 +31,8 @@ for ($i = 0; $i -lt $lines.Count; $i += 500) {
   $response = Invoke-RestMethod -Uri "$Elastic/_bulk?refresh=false" `
     -Method Post -Headers $headers -ContentType "application/x-ndjson" -Body $body
   if ($response.errors) {
-    throw "Bulk ingest reported errors. Inspect the response before continuing."
+    $firstError = $response.items | Select-Object -First 1 | ConvertTo-Json -Compress -Depth 8
+    throw "Bulk ingest reported errors: $firstError"
   }
   $count += $chunk.Count
 }

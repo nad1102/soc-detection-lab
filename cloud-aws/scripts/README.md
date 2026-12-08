@@ -15,6 +15,10 @@ Helper scripts:
 The setup/simulate/cleanup scripts use the `soclab-sandbox` profile. Review the
 commands before using `-Execute`; they create or delete real AWS resources.
 
+Runtime-tested in the lab: `01` (exit 0), `04` (243 redacted records exported),
+`05` (1 record indexed), `06` dry-run. `02`/`03` are syntax-checked but were not
+re-run because they create/recreate the trail, bucket, user and role.
+
 ## 1. Check tools
 
 ```powershell

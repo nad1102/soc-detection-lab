@@ -6,6 +6,9 @@ param(
   [switch]$Execute
 )
 
+$awsCandidate = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+if (Test-Path $awsCandidate) { Set-Alias -Name aws -Value $awsCandidate -Scope Script }
+
 $ErrorActionPreference = "Stop"
 
 Write-Host "S1: create user + access key"

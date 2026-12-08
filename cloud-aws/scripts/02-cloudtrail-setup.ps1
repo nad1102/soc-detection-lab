@@ -7,6 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$awsCandidate = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+if (Test-Path $awsCandidate) { Set-Alias -Name aws -Value $awsCandidate -Scope Script }
 
 function Invoke-Aws {
   param([Parameter(ValueFromRemainingArguments = $true)][string[]]$AwsArgs)

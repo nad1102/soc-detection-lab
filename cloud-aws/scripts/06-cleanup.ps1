@@ -9,6 +9,9 @@ param(
   [switch]$Execute
 )
 
+$awsCandidate = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+if (Test-Path $awsCandidate) { Set-Alias -Name aws -Value $awsCandidate -Scope Script }
+
 $ErrorActionPreference = "Stop"
 
 Write-Host "Will delete user=$User role=$Role and rotate/stop $Trail."

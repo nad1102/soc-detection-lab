@@ -7,6 +7,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$awsCandidate = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+if (Test-Path $awsCandidate) { Set-Alias -Name aws -Value $awsCandidate -Scope Script }
 $tmp = Join-Path $env:TEMP ("cloudtrail-export-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 

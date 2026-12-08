@@ -3,6 +3,9 @@ param(
   [string]$Elastic = "http://192.168.12.3:9200"
 )
 
+$awsCandidate = "C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+if (Test-Path $awsCandidate) { Set-Alias -Name aws -Value $awsCandidate -Scope Script }
+
 $ErrorActionPreference = "Continue"
 
 Write-Host "== tools =="
