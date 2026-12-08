@@ -3,6 +3,18 @@
 These are the manual steps used for the lab. Run them only in a dedicated AWS
 sandbox account with a budget alert. Do not run them against production.
 
+Helper scripts:
+
+- `01-check-env.ps1` - check AWS CLI, sigma, profile and Elasticsearch.
+- `02-cloudtrail-setup.ps1` - create private S3 bucket + trail + management selectors.
+- `03-simulate-attacks.ps1` - dry-run by default; `-Execute` creates the test identities/events.
+- `04-export-cloudtrail.ps1` - download S3 logs, redact, write NDJSON.
+- `05-ingest-elk.ps1` - bulk ingest NDJSON into Elasticsearch; prompts for password.
+- `06-cleanup.ps1` - dry-run by default; `-Execute` removes test identities/role and stops the trail.
+
+The setup/simulate/cleanup scripts use the `soclab-sandbox` profile. Review the
+commands before using `-Execute`; they create or delete real AWS resources.
+
 ## 1. Check tools
 
 ```powershell

@@ -23,9 +23,13 @@ jobs:
       - name: Install sigma-cli
         run: pip install sigma-cli
 
-      - name: Run detection tests
+      - name: Run cloud detection tests
         shell: pwsh
         run: ./cloud-aws/tests/run-tests.ps1
+
+      - name: Run Windows detection tests
+        shell: pwsh
+        run: ./tests/run-windows-tests.ps1
 
       - name: Secret pattern scan
         shell: bash

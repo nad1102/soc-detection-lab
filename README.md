@@ -49,6 +49,21 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
   kept in the index.
 - Traces: 10 alerts end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
 
+## Tests
+
+```powershell
+# Windows rules: R1-R5 logic fixtures
+pwsh -File tests\run-windows-tests.ps1
+
+# Cloud rules: 6 CloudTrail rules, 22 positive/negative cases
+pwsh -File cloud-aws\tests\run-tests.ps1
+```
+
+The Windows suite covers R1/R2 thresholds, the R3 fail-then-success sequence,
+the R4 first-seen-country logic and the R5 process-creation rule (10/10 cases).
+The cloud suite covers six CloudTrail rules (22/22 cases). GitHub Actions runs
+both suites on every push and pull request.
+
 ## What I can do for you
 
 - Build and tune Elastic detections from Sigma, with suppression/threshold decisions documented.
@@ -61,7 +76,8 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 ## Limitations
 
 - KQL is a translation of the Sigma rules and was tested against the same events in Elastic; it has **not** been executed in Microsoft Sentinel / Log Analytics (no tenant available).
-- Atomic Red Team executor is broken in this lab (`Access is denied`); tests ran manually.
+- Atomic Red Team executor is broken in this lab (`Access is denied`); the Windows
+  rule logic is covered by JSON fixtures, but live emulation was manual.
 - No licensed Office on the host; scenario 4 uses public telemetry.
 - Elastic audit logging is unavailable on the Basic license and is disabled.
 - Scenario 3/4 screenshots are a partial set (2 of 5 each).
@@ -74,3 +90,8 @@ Windows 10 VM with Sysmon, Security audit, PowerShell 4104 → Winlogbeat → El
 ## Cloud lab
 
 AWS CloudTrail detection lab: `cloud-aws/README.md` (rules, tests, evidence).
+
+## Case studies
+
+- `reports/case-study-windows-01.md` - Windows detection lab, R2/R3/R5.
+- `cloud-aws/report/case-study-cloud-01.md` - CloudTrail wildcard, mapping, region.

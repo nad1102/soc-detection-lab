@@ -1,7 +1,8 @@
 # Portfolio summary — SOC detection lab
 
-Five scenarios, five rules, eight hunting queries. Numbers below are measured,
-not estimated.
+Windows lab: five scenarios, five rules, eight hunting queries. Cloud lab: six
+CloudTrail rules, 22 positive/negative tests. Numbers below are measured, not
+estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
 |---|---|---|---|---|
@@ -20,6 +21,18 @@ not estimated.
 - Gaps: 2.109 s clean logon; 637.58 s lockout.
 - 10 alerts traced end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
 
+## Cloud lab (AWS CloudTrail)
+
+- 6 Sigma rules: ConsoleLogin no-MFA, IAM access key, AdministratorAccess,
+  CloudTrail StopLogging/DeleteTrail, UpdateTrail, public S3 policy/ACL.
+- 22/22 positive/negative tests; 5 rules validated with real events and 1 with a
+  real-event fixture plus an exact Sigma-to-Elastic converted query.
+- Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`; main
+  index 85 docs, validation index v2 87 docs; alias `cloudtrail-aws-current`.
+- The S3 rule first matched the CloudTrail service principal because `*` is a
+  Sigma wildcard; fixed and covered by a negative test.
+- GitHub Actions runs both the Windows and cloud suites.
+
 ## Honest limitations
 
 - Scenario 3 fixture is **synthetic, not real telemetry**; public telemetry is
@@ -28,4 +41,9 @@ not estimated.
   live Office install.
 - Scenario 5 has no dedicated rule (hunting only).
 - Scenario 3/4 screenshots are a partial set (2 of 5).
-- Atomic executor broken; tests were run manually.
+- Atomic executor broken; Windows rule logic is covered by JSON fixtures, live
+  emulation was manual.
+- Cloud main index `cloudtrail-aws-2026.12` lacks the `bucketPolicy` mapping; use
+  the `cloudtrail-aws-current` alias (v2) for S3 policy queries.
+- Cloud helper scripts create/delete real AWS resources; review before using
+  `-Execute`.
