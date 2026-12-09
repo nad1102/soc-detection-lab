@@ -27,7 +27,7 @@
       "techniqueID": "T1110.001",
       "tactic": "credential-access",
       "color": "#1b5e20",
-      "comment": "R1 and R3: 5x4625 threshold and fail-then-success EQL; 20/20 Windows JSON + 19/19 live Elastic.",
+      "comment": "R1 and R3: 5x4625 threshold and fail-then-success EQL; 24/24 Windows JSON + 23/23 live Elastic.",
       "enabled": true,
       "metadata": [],
       "links": [],
