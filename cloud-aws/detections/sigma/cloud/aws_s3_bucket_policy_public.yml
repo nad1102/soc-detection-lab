@@ -31,11 +31,8 @@ detection:
   selection_policy_string:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPolicy
-    requestParameters.bucketPolicy|contains|all:
-      - '"Effect"'
-      - '"Allow"'
-      - '"Principal"'
-      - '"\*"'
+    requestParameters.bucketPolicy|contains: '"Allow"'
+    requestParameters.bucketPolicy|re: '"Principal"\s*:\s*("\*"|\{\s*"AWS"\s*:\s*("\*"|\[[^\]]*"\*"[^\]]*\]))'
   selection_acl:
     eventSource: s3.amazonaws.com
     eventName: PutBucketAcl

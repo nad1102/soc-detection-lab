@@ -1,7 +1,7 @@
 # Portfolio summary — SOC detection lab
 
 Windows lab: five scenarios, five rules, eight hunting queries. Cloud lab: six
-CloudTrail rules, 38 positive/negative tests. Numbers below are measured, not
+CloudTrail rules, 39 positive/negative tests. Numbers below are measured, not
 estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
@@ -25,7 +25,7 @@ estimated.
 
 - 6 Sigma rules: ConsoleLogin no-MFA, IAM access key, AdministratorAccess,
   CloudTrail StopLogging/DeleteTrail, UpdateTrail, public S3 policy/ACL.
-- 38/38 positive/negative tests; 5 rules validated with real events and 1 with a
+- 39/39 positive/negative tests; 5 rules validated with real events and 1 with a
   real-event fixture plus an exact Sigma-to-Elastic converted query.
 - Windows rules: 20/20 JSON logic fixtures and 19/19 live Elastic queries/EQL
   (R4 uses a cardinality equivalent in that suite; the real New Terms engine is
@@ -38,9 +38,10 @@ estimated.
   a Sigma wildcard. It now requires `Effect: Allow`, uses a literal `\*`, covers
   `Principal.AWS` arrays, ACL XML `AllUsers` / `AuthenticatedUsers`,
   `authenticated-read`, `DeletePublicAccessBlock`, a disabled
-  `PutBucketPublicAccessBlock`, and a raw JSON-string policy; `Deny` statements,
-  failed calls, an enabled public-access block, and a private raw-string Allow
-  policy are negative tests.
+  `PutBucketPublicAccessBlock`, and a raw JSON-string policy using a
+  Principal-adjacent regex; `Deny` statements, failed calls, an enabled
+  public-access block, a private raw-string Allow policy, and a private
+  `"Action":"*"` raw-string policy are negative tests.
 - GitHub Actions validates both Sigma directories and runs both JSON suites.
 
 ## Honest limitations

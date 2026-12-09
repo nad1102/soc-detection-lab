@@ -1,6 +1,6 @@
 # R4 New Terms engine — live validation (2026-12-09)
 
-The main 18-case Elastic suite uses country cardinality for R4 because it runs in
+The main 19-case Elastic suite uses country cardinality for R4 because it runs in
 seconds and does not depend on the detection-engine scheduler. This is a separate
 engine-level test that runs the real Kibana **New Terms** rule.
 
@@ -61,5 +61,5 @@ R4 New Terms engine: PASS
 The script deletes the rule, index and test alerts in `finally`.
 
 This closes the earlier caveat that R4 had only been checked with a cardinality
-query. The 18-case suite still uses cardinality so it remains fast and
+query. The 19-case suite still uses cardinality so it remains fast and
 scheduler-independent; this engine test is the authoritative New Terms check.

@@ -39,6 +39,11 @@ Coverage (19 cases):
 
 Expected: `cases=19 pass=19 failures=0` and `cleanup check: remaining=0`.
 
+> R1/R2 in this fast suite use `date_histogram` with `fixed_interval` (tumbling
+> buckets) and fixtures start at `00:00Z`. The JSON harness checks a true sliding
+> window, and the Kibana threshold rules evaluate a rolling
+> `[now-window, now]` window.
+
 ## R4 New Terms engine test
 
 ```powershell

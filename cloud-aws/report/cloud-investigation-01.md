@@ -10,7 +10,7 @@ Elastic `cloudtrail-aws-2026.12`.
 
 Five rules were validated with real events, and one with a real fixture plus an
 ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 38 cases. A false positive in the S3 public policy rule was found
+suite has 39 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -73,7 +73,9 @@ are redacted.
   block, and failed calls; added positives for a `Principal.AWS` array,
   `authenticated-read`, ACL XML `AllUsers` / `AuthenticatedUsers`,
   `DeletePublicAccessBlock`, a disabled `PutBucketPublicAccessBlock`, and a raw
-  JSON-string policy.
+  JSON-string policy using a Principal-adjacent regex. Negative raw-string cases
+  include a private service principal and a private principal with
+  `"Action":"*"`.
 - Added `errorCode|exists: true` filters so failed API calls do not alert.
 - `05-ingest-elk.ps1` normalizes a raw-string `bucketPolicy` to an object before
   indexing; `flattened` rejects a string value.
@@ -94,8 +96,9 @@ are redacted.
   future indices.
 - The trail is single-region and stopped after capture; future IAM/ConsoleLogin
   global events must be queried in the relevant home region.
-- `sigma check` 4.1.2 reports only the three intentional `escaped_wildcard`
-  notices for `\*` (two parsed-object branches + the raw-string literal); the
+- `sigma check` 4.1.2 reports only the two intentional `escaped_wildcard`
+  notices for `\*` (the two parsed-object branches; the raw-string regex is not
+  flagged); the
   ATT&CK tags are valid against ATT&CK 20.1 (`T1685.002` replaced the older
   `T1562.008`). CI excludes only `escaped_wildcard` and requires zero remaining
   issues.
