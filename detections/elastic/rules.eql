@@ -25,6 +25,30 @@ any where winlog.event_id == "1" and
    winlog.event_data.Image : "*certutil.exe" or
    winlog.event_data.Image : "*bitsadmin.exe")
 
+// R6 - schtasks.exe creates a task whose command uses a suspicious path/tool
+any where winlog.event_id == "1" and
+  winlog.event_data.Image : "*schtasks.exe" and
+  winlog.event_data.CommandLine : "*create*" and
+  (winlog.event_data.CommandLine : "*powershell*" or
+   winlog.event_data.CommandLine : "*cmd.exe*" or
+   winlog.event_data.CommandLine : "*mshta*" or
+   winlog.event_data.CommandLine : "*wscript*" or
+   winlog.event_data.CommandLine : "*appdata*" or
+   winlog.event_data.CommandLine : "*temp*" or
+   winlog.event_data.CommandLine : "*public*")
+
+// R7 - process opens lsass.exe with credential-dump access rights
+any where winlog.event_id == "10" and
+  winlog.event_data.TargetImage : "*lsass.exe" and
+  winlog.event_data.GrantedAccess in
+    ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff", "0x1038", "0x147a") and
+  not (winlog.event_data.SourceImage : "*svchost.exe" or
+       winlog.event_data.SourceImage : "*csrss.exe" or
+       winlog.event_data.SourceImage : "*wininit.exe" or
+       winlog.event_data.SourceImage : "*lsass.exe" or
+       winlog.event_data.SourceImage : "*MsMpEng.exe" or
+       winlog.event_data.SourceImage : "System")
+
 // R1 - threshold 5x4625 per user (implemented as a Kibana threshold rule)
 // R4 - new (UserPrincipalName, countryOrRegion) pair (Kibana New Terms rule,
 //      not expressible in EQL)

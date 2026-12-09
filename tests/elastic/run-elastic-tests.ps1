@@ -42,10 +42,10 @@ function Add-WinlogFields {
   if (-not $Event.PSObject.Properties["EventID"]) { return $Event }
   $eid = [string]$Event.EventID
   $eventData = @{}
-  foreach ($name in @("TargetUserName", "IpAddress", "LogonType", "ParentImage", "Image")) {
+  foreach ($name in @("TargetUserName", "IpAddress", "LogonType", "ParentImage", "Image", "CommandLine", "TargetImage", "SourceImage", "GrantedAccess")) {
     if ($Event.PSObject.Properties[$name]) {
       $value = [string]$Event.$name
-      if ($name -eq "ParentImage" -or $name -eq "Image") { $value = $value.ToLowerInvariant() }
+      if ($name -in @("ParentImage", "Image", "CommandLine", "TargetImage", "SourceImage")) { $value = $value.ToLowerInvariant() }
       $eventData[$name] = $value
     }
   }
@@ -75,6 +75,10 @@ function Reset-Index {
                 "LogonType" = @{ type = "keyword" }
                 "ParentImage" = @{ type = "keyword" }
                 "Image" = @{ type = "keyword" }
+                "CommandLine" = @{ type = "keyword" }
+                "TargetImage" = @{ type = "keyword" }
+                "SourceImage" = @{ type = "keyword" }
+                "GrantedAccess" = @{ type = "keyword" }
               }
             }
           }
@@ -248,6 +252,24 @@ try {
   $r5Eql = $r5EqlMatch.Value.Trim()
   Add-Result "R5 Elastic positive" (Test-Eql "soclab-win-r5-pos" $r5Eql) "EQL from detections/elastic/rules.eql"
   Add-Result "R5 Elastic negative" (-not (Test-Eql "soclab-win-r5-neg" $r5Eql)) "explorer -> cmd"
+
+  # R6: schtasks /create with suspicious command path/tool.
+  Reset-Index "soclab-win-r6-pos" (Join-Path $windowsFixtures "R6-positive.jsonl")
+  Reset-Index "soclab-win-r6-neg" (Join-Path $windowsFixtures "R6-negative.jsonl")
+  $r6EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "1" and\s+winlog\.event_data\.Image : "\*schtasks\.exe".*?(?=\r?\n\r?\n//|\z)')
+  if (-not $r6EqlMatch.Success) { throw "Could not extract the R6 EQL block from detections/elastic/rules.eql" }
+  $r6Eql = $r6EqlMatch.Value.Trim()
+  Add-Result "R6 Elastic positive" (Test-Eql "soclab-win-r6-pos" $r6Eql) "schtasks -> powershell/public"
+  Add-Result "R6 Elastic negative" (-not (Test-Eql "soclab-win-r6-neg" $r6Eql)) "query and benign task"
+
+  # R7: LSASS process_access with credential-dump rights.
+  Reset-Index "soclab-win-r7-pos" (Join-Path $windowsFixtures "R7-positive.jsonl")
+  Reset-Index "soclab-win-r7-neg" (Join-Path $windowsFixtures "R7-negative.jsonl")
+  $r7EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "10".*?(?=\r?\n\r?\n//|\z)')
+  if (-not $r7EqlMatch.Success) { throw "Could not extract the R7 EQL block from detections/elastic/rules.eql" }
+  $r7Eql = $r7EqlMatch.Value.Trim()
+  Add-Result "R7 Elastic positive" (Test-Eql "soclab-win-r7-pos" $r7Eql) "procdump/powershell -> lsass"
+  Add-Result "R7 Elastic negative" (-not (Test-Eql "soclab-win-r7-neg" $r7Eql)) "MsMpEng and 0x1000"
 }
 finally {
   # Always remove the temporary lab indices, including the extra edge-case ones.

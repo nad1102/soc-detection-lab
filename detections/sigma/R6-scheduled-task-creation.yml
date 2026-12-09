@@ -1,0 +1,41 @@
+title: SOCLAB R6 - Suspicious scheduled task creation via schtasks
+id: a98ef5a8-93a1-4769-9da0-7a389de67ced
+status: experimental
+description: >-
+  schtasks.exe creates a scheduled task whose command references PowerShell,
+  cmd, mshta, wscript, AppData, Temp, or Users\Public. The Security log
+  equivalent is EventID 4698; the process_creation form is used here so Sigma
+  and Sysmon telemetry share one rule.
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: SOC lab
+date: 2026-12-09
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: '\schtasks.exe'
+    CommandLine|contains: '/create'
+  selection_suspicious:
+    CommandLine|contains:
+      - 'powershell'
+      - 'cmd.exe'
+      - 'mshta'
+      - 'wscript'
+      - 'appdata'
+      - '\temp\'
+      - '\users\public\'
+  condition: selection and selection_suspicious
+fields:
+  - Image
+  - CommandLine
+  - ParentImage
+  - User
+falsepositives:
+  - Legitimate software installers that create a scheduled task
+  - Admin scripts using PowerShell in a task under a controlled path
+level: medium
+tags:
+  - attack.persistence
+  - attack.t1053.005

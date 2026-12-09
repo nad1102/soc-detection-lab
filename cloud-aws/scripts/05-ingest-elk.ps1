@@ -36,7 +36,16 @@ if (-not $indexExists) {
     mappings = @{
       properties = @{
         requestParameters = @{
-          properties = @{ bucketPolicy = @{ type = "flattened" } }
+          properties = @{
+            bucketPolicy = @{ type = "flattened" }
+            policyDocument = @{ type = "keyword"; ignore_above = 32766 }
+            eventSelectors = @{
+              properties = @{
+                IncludeManagementEvents = @{ type = "boolean" }
+                ReadWriteType = @{ type = "keyword" }
+              }
+            }
+          }
         }
       }
     }

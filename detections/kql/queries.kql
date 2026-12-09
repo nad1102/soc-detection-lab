@@ -30,3 +30,13 @@ winlog.event_id:"1" and winlog.event_data.ParentImage:*excel.exe
 // fixture-signin-* -- 1 sequence (5x50126 VN -> 0 SG)
 // signin-public-*  -- 1 sequence (3x50074 -> 0, US)
 ResultType:(*) and UserPrincipalName:*
+
+// Q9 - Suspicious scheduled task creation (R6)
+winlog.event_id:"1" and winlog.event_data.Image:*schtasks.exe
+  and winlog.event_data.CommandLine:*create*
+  and winlog.event_data.CommandLine:(*powershell* or *cmd.exe* or *mshta* or *wscript* or *appdata* or *temp* or *public*)
+
+// Q10 - LSASS process access with credential-dump rights (R7)
+winlog.event_id:"10" and winlog.event_data.TargetImage:*lsass.exe
+  and winlog.event_data.GrantedAccess:(0x1010 or 0x1410 or 0x1438 or 0x143a or 0x1fffff or 0x1038 or 0x147a)
+  and not winlog.event_data.SourceImage:(*svchost.exe or *csrss.exe or *wininit.exe or *lsass.exe or *MsMpEng.exe or System)

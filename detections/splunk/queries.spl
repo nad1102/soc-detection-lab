@@ -1,0 +1,56 @@
+# SOCLAB Splunk SPL conversions (sigma-cli, target=splunk, --without-pipeline)
+# Generated 2026-12-09. Conversion-only; live Splunk execution was not possible because Docker daemon is not running.
+
+# ===== R1-brute-force.yml =====
+EventID=4625 | table TargetUserName,IpAddress,LogonType
+
+# ===== R2-powershell-4104.yml =====
+EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*IEX*", "*FromBase64String*", "*amsiInitFailed*")) | table Computer,ScriptBlockText
+
+# ===== R3-fail-then-success.yml =====
+EventID=4625 | table TargetUserName,IpAddress,LogonType
+
+# ===== R4-new-country.yml =====
+ResultType=0 | table UserPrincipalName,Location.countryOrRegion,IPAddress,AppDisplayName
+
+# ===== R5-office-child-shell.yml =====
+(ParentImage IN ("*\\WINWORD.EXE", "*\\EXCEL.EXE")) (Image IN ("*\\cmd.exe", "*\\powershell.exe", "*\\rundll32.exe", "*\\mshta.exe", "*\\wscript.exe", "*\\regsvr32.exe", "*\\certutil.exe", "*\\bitsadmin.exe")) | table ParentImage,Image,CommandLine,User
+
+# ===== R6-scheduled-task-creation.yml =====
+Image="*\\schtasks.exe" CommandLine="*/create*" (CommandLine IN ("*powershell*", "*cmd.exe*", "*mshta*", "*wscript*", "*appdata*", "*\\temp\\*", "*\\users\\public\\*")) | table Image,CommandLine,ParentImage,User
+
+# ===== R7-lsass-memory-access.yml =====
+TargetImage="*\\lsass.exe" (GrantedAccess IN ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff", "0x1038", "0x147a")) NOT (SourceImage IN ("*\\svchost.exe", "*\\csrss.exe", "*\\wininit.exe", "*\\lsass.exe", "*\\MsMpEng.exe", "*System")) | table TargetImage,SourceImage,GrantedAccess,User
+
+# ===== aws_cloudtrail_event_selectors_modified.yml =====
+eventSource="cloudtrail.amazonaws.com" eventName="PutEventSelectors" (requestParameters.eventSelectors.IncludeManagementEvents=false OR requestParameters.eventSelectors.ReadWriteType="ReadOnly") NOT errorCode=* | table eventName,requestParameters.trailName,requestParameters.eventSelectors
+
+# ===== aws_cloudtrail_stopped_or_deleted.yml =====
+eventSource="cloudtrail.amazonaws.com" (eventName IN ("StopLogging", "DeleteTrail")) NOT errorCode=*
+
+# ===== aws_cloudtrail_updated.yml =====
+eventSource="cloudtrail.amazonaws.com" eventName="UpdateTrail" NOT errorCode=*
+
+# ===== aws_console_login_no_mfa.yml =====
+eventSource="signin.amazonaws.com" eventName="ConsoleLogin" responseElements.ConsoleLogin="Success" additionalEventData.MFAUsed="No"
+
+# ===== aws_iam_access_key_created.yml =====
+eventSource="iam.amazonaws.com" eventName="CreateAccessKey" NOT errorCode=*
+
+# ===== aws_iam_admin_policy_attached.yml =====
+eventSource="iam.amazonaws.com" (eventName IN ("AttachUserPolicy", "AttachRolePolicy", "AttachGroupPolicy")) requestParameters.policyArn="*:policy/AdministratorAccess" NOT errorCode=*
+
+# ===== aws_iam_inline_admin_policy.yml =====
+eventSource="iam.amazonaws.com" (eventName IN ("PutUserPolicy", "PutRolePolicy", "PutGroupPolicy", "CreatePolicyVersion")) requestParameters.policyDocument="*\"Effect\"*" NOT errorCode=*
+| regex requestParameters.policyDocument="\"Effect\"\\s*:\\s*\"Allow\".*\"Action\"\\s*:\\s*(\"(\\*|iam:\\*)\"|\\[[^]]*\"(\\*|iam:\\*)\"[^]]*\\]).*\"Resource\"\\s*:\\s*\"\\*\"" | table eventName,requestParameters.userName,requestParameters.roleName,requestParameters.groupName,requestParameters.policyName
+
+# ===== aws_s3_bucket_policy_public.yml =====
+*
+| rex field=requestParameters.bucketPolicy.Statement.Principal "(?<PrincipalMatch>(?i)^\\*$)"
+| eval PrincipalCondition=if(isnotnull(PrincipalMatch), "true", "false")
+| rex field=requestParameters.bucketPolicy.Statement.Principal.AWS "(?<AWSMatch>(?i)^\\*$)"
+| eval AWSCondition=if(isnotnull(AWSMatch), "true", "false")
+| rex field=requestParameters.bucketPolicy "(?<bucketPolicyMatch>\"Principal\"\\s*:\\s*(\"\\*\"|\\{\\s*\"AWS\"\\s*:\\s*(\"\\*\"|\\[[^\\]]*\"\\*\"[^\\]]*\\])))"
+| eval bucketPolicyCondition=if(isnotnull(bucketPolicyMatch), "true", "false")
+| search ((eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" PrincipalCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" AWSCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy="*\"Allow\"*" bucketPolicyCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" ("requestParameters.x-amz-acl" IN ("public-read", "public-read-write", "authenticated-read"))) OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" (requestParameters.AccessControlPolicy.AccessControlList.Grant.Grantee.URI IN ("*AllUsers*", "*AuthenticatedUsers*"))) OR (eventSource="s3.amazonaws.com" eventName="DeletePublicAccessBlock") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.IgnorePublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicPolicy=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.RestrictPublicBuckets=false)) NOT errorCode=*
+

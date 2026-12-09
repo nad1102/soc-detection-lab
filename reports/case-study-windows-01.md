@@ -12,7 +12,9 @@ from first event to a containment decision.
 - Five ATT&CK scenarios: brute force (T1110.001), PowerShell download cradle
   (T1059.001), cloud sign-in anomaly (T1078.004), Office child process
   (T1204.002), and scheduled-task persistence (T1053.005).
-- Five Sigma rules, eight hunting queries, and ten end-to-end alert traces.
+- Seven Sigma/EQL rules (R1-R7), ten hunting queries, and ten end-to-end alert
+  traces. Scenario 5 now has R6 (scheduled-task creation); R7 adds LSASS
+  process_access.
 - A scripted campaign: 5,654 events produced 68 alerts, with a clean takeover
   gap of 2.109 s and a 637.58 s gap when a 10/10/10 lockout intervened.
 
@@ -50,7 +52,7 @@ Office add-in that launches a helper would still need triage.
 
 ## Result
 
-- 5 rules, 8 queries, 10 traced alerts.
+- 7 rules, 10 queries, 10 traced alerts.
 - Campaign: 5,654 events -> 68 alerts; R2 tuned 48 -> 14 on the same data.
 - R3: 0 -> 4 sequences after accepting LogonType 3.
 - Clean takeover gap 2.109 s; lockout gap 637.58 s.

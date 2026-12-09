@@ -1,0 +1,2 @@
+{"EventID":1,"Computer":"WIN01","Image":"C:\\Windows\\System32\\schtasks.exe","CommandLine":"schtasks /create /tn Updater /tr \"powershell.exe -NoP -enc SQBFAFgA\" /sc minute /mo 5","ParentImage":"C:\\Windows\\System32\\cmd.exe","User":"CORP\\alice","@timestamp":"2026-12-09T00:00:00Z"}
+{"EventID":1,"Computer":"WIN01","Image":"C:\\Windows\\System32\\schtasks.exe","CommandLine":"schtasks /create /tn Payload /tr \"C:\\Users\\Public\\payload.exe\" /sc onlogon","ParentImage":"C:\\Windows\\explorer.exe","User":"CORP\\bob","@timestamp":"2026-12-09T00:01:00Z"}

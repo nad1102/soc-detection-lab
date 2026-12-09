@@ -8,3 +8,10 @@ cred.txt
 *.zip
 .DS_Store
 Thumbs.db
+
+# Terraform local state/provider cache
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log

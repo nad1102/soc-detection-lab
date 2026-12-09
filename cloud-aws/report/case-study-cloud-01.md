@@ -4,18 +4,21 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with six Sigma rules, 39 test
+identity, logging and S3 behaviours, and ended with eight Sigma rules, 49 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
 ## What I built
 
-- Six Sigma rules: ConsoleLogin without MFA, IAM access key created,
+- Eight Sigma rules: ConsoleLogin without MFA, IAM access key created,
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
-  and a public S3 bucket policy or ACL.
-- 39 positive/negative tests; 39/39 pass.
+  a public S3 bucket policy or ACL, inline/custom IAM admin policy, and weakened
+  CloudTrail event selectors.
+- 49 positive/negative tests; 49/49 pass.
 - Five rules validated with real events: admin policy, access key, StopLogging,
   UpdateTrail, ConsoleLogin.
+- Two rules validated with synthetic fixtures: IAM inline admin policy and
+  CloudTrail event selectors.
 - One rule validated with a real-event fixture and an exact ELK converted query:
   public S3 policy.
 - Snapshot index: 85 unique CloudTrail documents. Fixed main index: 87 documents
@@ -86,7 +89,10 @@ cross-match in `sigma match` on the parsed object **and** in the `flattened`
 query — not only in the raw-string branch. Triage such mixed policies before
 suppressing. Account-level `PutAccountPublicAccessBlock` /
 `DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
-`PutObjectAcl` are out of scope for this rule.
+`PutObjectAcl` are out of scope for this rule. `PutInsightSelectors` with an
+empty `insightSelectors` array is also out of scope. Terraform is validated only
+(`fmt -check`, `init -backend=false`, `validate`); no `apply` was run. Splunk SPL
+is conversion-only because Docker was not running.
 
 ## Problem 3: ConsoleLogin appeared in the trail home region
 
@@ -99,7 +105,7 @@ deleted afterwards. The synthetic `console-login-no-mfa.json` fixture uses
 
 ## Result
 
-- 6 rules, 39/39 tests, 0 test failures.
+- 8 rules, 49/49 tests, 0 test failures.
 - 5 real-event rules, 1 real-event replay.
 - S3 public query: 1 real match; full S3 fixture set 11 positives / 9 negatives
   (0 negative matches), including a private raw-string Allow policy.

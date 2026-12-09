@@ -22,8 +22,12 @@ real fixtures, synthetic edge cases and Elastic.
 - Data views: `CloudTrail main (fixed)`, `CloudTrail current (v2)`, and
   `CloudTrail snapshot (85)` (the old `cloudtrail-aws-*` view was narrowed to the
   immutable snapshot so it no longer counts all three indices).
+- Terraform IaC: `terraform/` (`fmt -check` + `validate`; no `apply`).
+- Splunk SPL: `../detections/splunk/queries.spl` (conversion-only; Docker was
+  not running, so no live Splunk execution).
+- ATT&CK Navigator layer: `../detections/attack-navigator-layer.json`.
 
-## Rules (6)
+## Rules (8)
 
 | Rule | Technique | Status |
 |---|---|---|
@@ -33,6 +37,8 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches) |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 3 positive / 3 negative; ELK regex query 3/0 |
+| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 2 positive / 2 negative; ELK query 2/0 |
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
 the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
@@ -73,6 +79,25 @@ raw-string regex is validated in Sigma and Elasticsearch 8.17. CI excludes only
 into an object before indexing, because Elasticsearch `flattened` rejects a
 string value for that field. This keeps one mapping for object and string
 events; the Sigma rule still covers the raw string for non-Elastic backends.
+For the IAM inline-admin rule, `requestParameters.policyDocument` is mapped as
+`keyword` so the Lucene regex runs; the temporary ELK validation index returned
+3 positives / 0 negatives.
+
+## IAM inline admin policy rule
+
+`aws_iam_inline_admin_policy.yml` covers `PutUserPolicy`, `PutRolePolicy`,
+`PutGroupPolicy`, and `CreatePolicyVersion` when the policy document has
+`Effect: Allow` plus `Action: "*"` or `"iam:*"` on `Resource: "*"`. It requires
+`errorCode` to be absent. Fixtures include 3 positives and 3 negatives
+(read-only, `Deny + *`, failed call).
+
+## CloudTrail event-selector rule
+
+`aws_cloudtrail_event_selectors_modified.yml` covers `PutEventSelectors` with
+`IncludeManagementEvents: false` or `ReadWriteType: ReadOnly`, and excludes
+failed calls. A full management/All selector is a negative test.
+`PutInsightSelectors` with an empty `insightSelectors` array is documented as
+out of scope because Sigma cannot reliably express an empty array.
 
 ## How to run
 
@@ -82,7 +107,7 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 39 positive and
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 49 positive and
 negative cases (including `Deny + *`, `Principal.AWS` array, and
 `authenticated-read`) and exits non-zero on failure. GitHub Actions validates the
 Sigma rules and runs the same suite on every push and pull request
@@ -128,6 +153,11 @@ Sigma rules and runs the same suite on every push and pull request
   Triage before suppressing.
 - **Out of scope:** account-level `PutAccountPublicAccessBlock` /
   `DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
-  `PutObjectAcl`.
+  `PutObjectAcl`; `PutInsightSelectors` with an empty `insightSelectors` array
+  is also out of scope because Sigma cannot reliably express an empty array.
+- Terraform is validated only (`fmt -check`, `init -backend=false`, `validate`);
+  `terraform apply` was not run.
+- Splunk SPL is conversion-verified only; Docker was not running, so no live
+  Splunk execution was performed.
 - Account ID, access keys, principal IDs and source IPs are redacted in indexed
   docs.

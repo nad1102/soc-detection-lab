@@ -1,0 +1,180 @@
+{
+  "name": "SOCLAB Detection Coverage 2026-12-09",
+  "versions": {
+    "attack": "20.1",
+    "navigator": "4.9.1",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Coverage for 7 Windows rules (R1-R7) and 8 AWS CloudTrail rules. Dark green = lab/real telemetry + automated tests; amber = synthetic/public fixture or engine-specific validation; gray = hunting only.",
+  "filters": {
+    "platforms": [
+      "Windows",
+      "AWS"
+    ]
+  },
+  "sorting": 0,
+  "layout": {
+    "layout": "side",
+    "showID": true,
+    "showName": true,
+    "showAggregateScores": false,
+    "countUnscored": false
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1110.001",
+      "tactic": "credential-access",
+      "color": "#1b5e20",
+      "comment": "R1 and R3: 5x4625 threshold and fail-then-success EQL; 20/20 Windows JSON + 19/19 live Elastic.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1059.001",
+      "tactic": "execution",
+      "color": "#1b5e20",
+      "comment": "R2: PowerShell 4104 keyword threshold, 3/host/5m, suppression 10m; 48 -> 14 tuning.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1078.004",
+      "tactic": "initial-access",
+      "color": "#1b5e20",
+      "comment": "R4 New Terms UPN+country/30d; engine test 4 alerts + 3 negatives. Cloud ConsoleLogin no-MFA real event in ap-southeast-2.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1204.002",
+      "tactic": "execution",
+      "color": "#f9a825",
+      "comment": "R5: Office parent -> shell/LOLBin; public EVTX positive/negative fixtures.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1218",
+      "tactic": "stealth",
+      "color": "#f9a825",
+      "comment": "R5 child LOLBin coverage; public EVTX fixtures, no live Office install.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "tactic": "persistence",
+      "color": "#1b5e20",
+      "comment": "R6: schtasks /create with suspicious path/tool; 2 positive + 2 negative; Security 4698 mapped in case study.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1003.001",
+      "tactic": "credential-access",
+      "color": "#f9a825",
+      "comment": "R7: LSASS process_access with credential-dump access rights; 2 positive + 2 negative; synthetic Sysmon EventID 10.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098.001",
+      "tactic": "persistence",
+      "color": "#1b5e20",
+      "comment": "Cloud: IAM CreateAccessKey real event; automated positive/negative tests.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098.003",
+      "tactic": "persistence",
+      "color": "#1b5e20",
+      "comment": "Cloud: AttachUserPolicy AdministratorAccess real event; automated positive/negative tests.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098",
+      "tactic": "persistence",
+      "color": "#f9a825",
+      "comment": "Cloud: inline/custom IAM policy with Action */iam:* on Resource *; 3 positive + 3 negative synthetic fixtures.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1685.002",
+      "tactic": "defense-impairment",
+      "color": "#1b5e20",
+      "comment": "Cloud: StopLogging/DeleteTrail and UpdateTrail real events; PutEventSelectors weakened selector synthetic positive/negative. T1685.002 replaced T1562.008 in ATT&CK 20.1.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1530",
+      "tactic": "collection",
+      "color": "#f9a825",
+      "comment": "Cloud S3 public policy/ACL: real-event fixture + exact Sigma->Elastic query; 20 S3 cases (11 positive / 9 negative), including raw-string regex and Action:* negative.",
+      "enabled": true,
+      "metadata": [],
+      "links": [],
+      "showSubtechniques": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#1b5e20",
+      "#f9a825"
+    ],
+    "minValue": 0,
+    "maxValue": 1
+  },
+  "legendItems": [
+    {
+      "label": "Validated on lab/real telemetry + automated tests",
+      "color": "#1b5e20"
+    },
+    {
+      "label": "Validated via synthetic/public fixture + Sigma/engine tests",
+      "color": "#f9a825"
+    },
+    {
+      "label": "Hunting query only",
+      "color": "#9e9e9e"
+    }
+  ],
+  "metadata": [
+    {
+      "name": "repo",
+      "value": "github.com/nad1102/soc-detection-lab"
+    }
+  ],
+  "links": [],
+  "showTacticRowBackground": true,
+  "tacticRowBackground": "#dddddd",
+  "selectTechniquesAcrossTactics": true,
+  "selectSubtechniquesWithParent": false
+}

@@ -159,6 +159,22 @@ $r5n = Test-R5 "R5-negative.json"
 Add-Result "R5 Sigma positive" ($r5p.Valid -and $r5p.Count -ge 1) "WINWORD -> cmd must match"
 Add-Result "R5 Sigma negative" ($r5n.Valid -and $r5n.Count -eq 0) "explorer -> cmd must not match"
 
+# R6: schtasks /create with suspicious command path/tool.
+$r6p = Invoke-SigmaMatch -Rule (Join-Path $rules "R6-scheduled-task-creation.yml") `
+  -Fixture (Join-Path $fixtures "R6-positive.jsonl") -Product windows -Category process_creation
+$r6n = Invoke-SigmaMatch -Rule (Join-Path $rules "R6-scheduled-task-creation.yml") `
+  -Fixture (Join-Path $fixtures "R6-negative.jsonl") -Product windows -Category process_creation
+Add-Result "R6 Sigma positive" ($r6p.Valid -and $r6p.Count -ge 1) "schtasks -> powershell/public must match"
+Add-Result "R6 Sigma negative" ($r6n.Valid -and $r6n.Count -eq 0) "query and benign task must not match"
+
+# R7: LSASS process_access with credential-dump rights.
+$r7p = Invoke-SigmaMatch -Rule (Join-Path $rules "R7-lsass-memory-access.yml") `
+  -Fixture (Join-Path $fixtures "R7-positive.jsonl") -Product windows -Category process_access
+$r7n = Invoke-SigmaMatch -Rule (Join-Path $rules "R7-lsass-memory-access.yml") `
+  -Fixture (Join-Path $fixtures "R7-negative.jsonl") -Product windows -Category process_access
+Add-Result "R7 Sigma positive" ($r7p.Valid -and $r7p.Count -ge 1) "procdump/powershell -> lsass must match"
+Add-Result "R7 Sigma negative" ($r7n.Valid -and $r7n.Count -eq 0) "MsMpEng and 0x1000 must not match"
+
 Write-Output "== summary =="
 Write-Output "cases=$($pass + $fail) pass=$pass failures=$fail"
 exit $fail

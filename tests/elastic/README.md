@@ -18,7 +18,7 @@ creates `soclab-win-*` indices with `number_of_replicas: 0`, bulk-loads the
 fixtures, runs the queries, prints PASS/FAIL, and deletes every temporary index
 in a `finally` block.
 
-Coverage (19 cases):
+Coverage (23 cases):
 
 - R1: 10-minute buckets over 4625 per user; positive, 4-failure negative, and a
   5-failure fixture spread over 12 minutes.
@@ -36,8 +36,12 @@ Coverage (19 cases):
   `new-terms-evidence.md`. A second country seen only in a failed login
   (`ResultType: 50126`) must not match.
 - R5: the EQL block from `detections/elastic/rules.eql`.
+- R6: schtasks `/create` with PowerShell/cmd/mshta/AppData/Temp/Public; positive
+  and negative.
+- R7: LSASS process_access with credential-dump rights; positive and negative
+  (MsMpEng and `0x1000` are negative).
 
-Expected: `cases=19 pass=19 failures=0` and `cleanup check: remaining=0`.
+Expected: `cases=23 pass=23 failures=0` and `cleanup check: remaining=0`.
 
 > R1/R2 in this fast suite use `date_histogram` with `fixed_interval` (tumbling
 > buckets) and fixtures start at `00:00Z`. The JSON harness checks a true sliding

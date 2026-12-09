@@ -1,0 +1,14 @@
+aws_region           = "ap-southeast-2"
+bucket_name          = "replace-with-globally-unique-bucket"
+trail_name           = "soclab-mgmt-trail"
+is_multi_region_trail = false
+enable_logging       = false
+budget_name          = "soclab-zero-spend"
+budget_limit_usd     = "1"
+budget_alert_usd     = "0.01"
+budget_alert_email  = "replace-with-your-email@example.com"
+
+tags = {
+  Project = "soclab"
+  Lab     = "cloudtrail-detection"
+}

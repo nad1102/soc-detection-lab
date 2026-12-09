@@ -8,9 +8,10 @@ access key). CloudTrail delivered 55 records to S3, 38 records via
 lookup. After deduplication by `eventID`, 85 unique documents were indexed into
 Elastic `cloudtrail-aws-2026.12`.
 
-Five rules were validated with real events, and one with a real fixture plus an
-ELK v2 converted query. All six rules have positive and negative tests; the
-suite has 39 cases. A false positive in the S3 public policy rule was found
+Five rules were validated with real events, one with a real fixture plus an ELK
+v2 converted query, and two with synthetic fixtures (IAM inline admin policy,
+CloudTrail event selectors). All eight rules have positive and negative tests;
+the suite has 49 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -61,6 +62,8 @@ are redacted.
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
 | CloudTrail updated | PASS real | local | Event at 2026-12-08 00:43:36Z |
 | S3 public policy | PASS local + ELK converted query | 1 | `sigma convert` Lucene; negative = 0 |
+| IAM inline admin policy | PASS synthetic | 3 | 3 positive / 3 negative; ELK regex query |
+| CloudTrail event selectors | PASS synthetic | 2 | 2 positive / 2 negative; ELK query |
 
 ## Tuning notes
 
@@ -110,6 +113,10 @@ are redacted.
 - **Out of scope for the S3 rule:** account-level
   `PutAccountPublicAccessBlock` / `DeleteAccountPublicAccessBlock`
   (`s3control.amazonaws.com`) and object-level `PutObjectAcl`.
+- IAM inline-admin and CloudTrail event-selector rules use synthetic fixtures;
+  `PutInsightSelectors` with an empty array is out of scope.
+- Terraform is validated only; no `terraform apply` was run.
+- Splunk SPL is conversion-only because Docker was not running.
 - No data events (S3 object-level, Lambda) were enabled.
 
 ## Lessons learned

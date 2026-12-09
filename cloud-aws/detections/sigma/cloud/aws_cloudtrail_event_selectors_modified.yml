@@ -1,0 +1,39 @@
+title: AWS CloudTrail event selectors weakened
+id: 7174d4fc-cf46-4d58-9945-9cd33b9a8a1f
+status: experimental
+description: >-
+  PutEventSelectors disables management events or restricts the trail to
+  read-only events. This reduces CloudTrail detection coverage. PutInsightSelectors
+  with an empty insightSelectors array is not covered because Sigma cannot
+  reliably express an empty array; see coverage.md.
+references:
+  - https://attack.mitre.org/techniques/T1685/002/
+author: SOC lab
+date: 2026-12-09
+tags:
+  - attack.defense-impairment
+  - attack.t1685.002
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName: PutEventSelectors
+  selection_no_management:
+    requestParameters.eventSelectors.IncludeManagementEvents: false
+  selection_read_only:
+    requestParameters.eventSelectors.ReadWriteType: ReadOnly
+  filter_failed:
+    errorCode|exists: true
+  condition: >-
+    selection and (selection_no_management or selection_read_only) and not
+    filter_failed
+fields:
+  - eventName
+  - requestParameters.trailName
+  - requestParameters.eventSelectors
+falsepositives:
+  - Approved trail redesign that intentionally narrows a non-production trail
+  - Temporary troubleshooting with a documented change ticket
+level: medium

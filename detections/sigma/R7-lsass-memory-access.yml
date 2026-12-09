@@ -1,0 +1,46 @@
+title: SOCLAB R7 - LSASS memory access with credential-dump access rights
+id: 20252bb3-e974-4a89-8100-2757956b609c
+status: experimental
+description: >-
+  A process opens lsass.exe with access rights commonly used for credential
+  dumping. Common system processes are excluded. Sysmon EventID 10
+  (process_access).
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+author: SOC lab
+date: 2026-12-09
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess:
+      - '0x1010'
+      - '0x1410'
+      - '0x1438'
+      - '0x143a'
+      - '0x1fffff'
+      - '0x1038'
+      - '0x147a'
+  filter_legit:
+    SourceImage|endswith:
+      - '\svchost.exe'
+      - '\csrss.exe'
+      - '\wininit.exe'
+      - '\lsass.exe'
+      - '\MsMpEng.exe'
+      - 'System'
+  condition: selection and not filter_legit
+fields:
+  - TargetImage
+  - SourceImage
+  - GrantedAccess
+  - User
+falsepositives:
+  - Endpoint protection or backup agents that read LSASS memory
+  - Legitimate diagnostic tools run by an administrator
+level: high
+tags:
+  - attack.credential-access
+  - attack.t1003.001
