@@ -24,14 +24,17 @@ detection:
       - PutGroupPolicy
       - CreatePolicyVersion
   selection_allow:
-    requestParameters.policyDocument|contains: '"Effect"'
-  selection_admin:
-    # pySigma's Lucene backend rejects \t inside a character class; \s* is
-    # accepted and was verified in Elasticsearch 8.17 Lucene regex.
-    requestParameters.policyDocument|re: '"Effect"\s*:\s*"Allow".*"Action"\s*:\s*("(\*|iam:\*)"|\[[^]]*"(\*|iam:\*)"[^]]*\]).*"Resource"\s*:\s*"\*"'
+    requestParameters.policyDocument|contains: '"Allow"'
+  # Key order is not fixed: Action and Resource may appear before Effect.
+  # pySigma's Lucene backend rejects \t inside a character class; \s* is
+  # accepted and was verified in Elasticsearch 8.17 Lucene regex.
+  selection_admin_action:
+    requestParameters.policyDocument|re: '"Action"\s*:\s*("(\*|iam:\*)"|\[[^\]]*"(\*|iam:\*)"[^\]]*\])'
+  selection_admin_resource:
+    requestParameters.policyDocument|re: '"Resource"\s*:\s*("\*"|\[[^\]]*"\*"[^\]]*\])'
   filter_failed:
     errorCode|exists: true
-  condition: selection and selection_allow and selection_admin and not filter_failed
+  condition: selection and selection_allow and selection_admin_action and selection_admin_resource and not filter_failed
 fields:
   - eventName
   - requestParameters.userName

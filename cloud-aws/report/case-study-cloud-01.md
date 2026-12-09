@@ -4,7 +4,7 @@
 
 I built a small AWS sandbox to practise detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with eight Sigma rules, 49 test
+identity, logging and S3 behaviours, and ended with eight Sigma rules, 51 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -14,7 +14,7 @@ ingest could not map.
   AdministratorAccess attached, CloudTrail StopLogging/DeleteTrail, UpdateTrail,
   a public S3 bucket policy or ACL, inline/custom IAM admin policy, and weakened
   CloudTrail event selectors.
-- 49 positive/negative tests; 49/49 pass.
+- 51 positive/negative tests; 51/51 pass.
 - Five rules validated with real events: admin policy, access key, StopLogging,
   UpdateTrail, ConsoleLogin.
 - Two rules validated with synthetic fixtures: IAM inline admin policy and
@@ -105,7 +105,7 @@ deleted afterwards. The synthetic `console-login-no-mfa.json` fixture uses
 
 ## Result
 
-- 8 rules, 49/49 tests, 0 test failures.
+- 8 rules, 51/51 tests, 0 test failures.
 - 5 real-event rules, 1 real-event replay.
 - S3 public query: 1 real match; full S3 fixture set 11 positives / 9 negatives
   (0 negative matches), including a private raw-string Allow policy.

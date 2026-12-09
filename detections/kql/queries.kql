@@ -33,8 +33,8 @@ ResultType:(*) and UserPrincipalName:*
 
 // Q9 - Suspicious scheduled task creation (R6)
 winlog.event_id:"1" and winlog.event_data.Image:*schtasks.exe
-  and winlog.event_data.CommandLine:*create*
-  and winlog.event_data.CommandLine:(*powershell* or *cmd.exe* or *mshta* or *wscript* or *appdata* or *temp* or *public*)
+  and winlog.event_data.CommandLine:*/create*
+  and winlog.event_data.CommandLine:(*powershell* or *cmd.exe* or *mshta* or *wscript* or *appdata* or *\\temp\\* or *\\users\\public\\*)
 
 // Q10 - LSASS process access with credential-dump rights (R7)
 winlog.event_id:"10" and winlog.event_data.TargetImage:*lsass.exe

@@ -37,7 +37,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches) |
-| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 3 positive / 3 negative; ELK regex query 3/0 |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 4 positive / 4 negative; ELK regex query 4/0 |
 | `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 2 positive / 2 negative; ELK query 2/0 |
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
@@ -87,9 +87,13 @@ For the IAM inline-admin rule, `requestParameters.policyDocument` is mapped as
 
 `aws_iam_inline_admin_policy.yml` covers `PutUserPolicy`, `PutRolePolicy`,
 `PutGroupPolicy`, and `CreatePolicyVersion` when the policy document has
-`Effect: Allow` plus `Action: "*"` or `"iam:*"` on `Resource: "*"`. It requires
-`errorCode` to be absent. Fixtures include 3 positives and 3 negatives
-(read-only, `Deny + *`, failed call).
+`"Allow"` plus `"Action": "*"` or `"iam:*"` on `"Resource": "*"` or `["*"]`.
+The checks are split so key order does not matter (`Action`/`Resource` may come
+before `Effect`). It requires `errorCode` to be absent. Fixtures include 4
+positives and 4 negatives (read-only, `Deny + *`, failed call, and a reordered
+`Deny` with a `Resource` array). A policy that mixes a non-Allow statement
+containing the literal text `"Allow"` with an admin action/resource in another
+statement can cross-match; triage before suppressing.
 
 ## CloudTrail event-selector rule
 
@@ -107,9 +111,10 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 49 positive and
-negative cases (including `Deny + *`, `Principal.AWS` array, and
-`authenticated-read`) and exits non-zero on failure. GitHub Actions validates the
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 51 positive and
+negative cases (including `Deny + *`, reordered `Action`/`Resource` before
+`Effect`, `Resource` array, `Principal.AWS` array, and `authenticated-read`) and
+exits non-zero on failure. GitHub Actions validates the
 Sigma rules and runs the same suite on every push and pull request
 (`.github/workflows/detections.yml`).
 

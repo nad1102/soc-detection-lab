@@ -44,6 +44,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
     expiration {
       days = 7
     }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 }
 
@@ -122,7 +130,7 @@ resource "aws_budgets_budget" "zero_spend" {
 
   notification {
     comparison_operator        = "GREATER_THAN"
-    threshold                  = var.budget_alert_usd
+    threshold                  = tostring(var.budget_alert_usd)
     threshold_type             = "ABSOLUTE_VALUE"
     notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.budget_alert_email]

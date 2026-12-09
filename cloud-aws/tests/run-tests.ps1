@@ -68,6 +68,8 @@ $cases = @(
   @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-read-only.json"; expect = $false; note = "read-only policy negative" },
   @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-deny-admin.json"; expect = $false; note = "Deny admin negative" },
   @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-failed.json"; expect = $false; note = "failed inline policy negative" },
+  @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-inline-admin-reordered.json"; expect = $true; note = "Action/Resource before Effect + Resource array positive" },
+  @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-deny-admin-reordered.json"; expect = $false; note = "reordered Deny + Resource array negative" },
   @{ rule = "aws_cloudtrail_event_selectors_modified.yml"; events = "put-event-selectors-no-management.json"; expect = $true; note = "management events disabled synthetic" },
   @{ rule = "aws_cloudtrail_event_selectors_modified.yml"; events = "put-event-selectors-read-only.json"; expect = $true; note = "read-only selector synthetic" },
   @{ rule = "aws_cloudtrail_event_selectors_modified.yml"; events = "put-event-selectors-full.json"; expect = $false; note = "full management selector negative" },

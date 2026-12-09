@@ -11,7 +11,7 @@ ATT&CK IDs follow the current MITRE taxonomy used by sigma-cli 4.1.2
 | T1685.002 | Defense Impairment | `aws_cloudtrail_stopped_or_deleted.yml` | CloudTrail StopLogging / DeleteTrail | **PASS real** (+ neg) | 1 | UpdateTrail split into its own rule |
 | T1685.002 | Defense Impairment | `aws_cloudtrail_updated.yml` | CloudTrail UpdateTrail | **PASS real** (+ neg) | local real | Event at 2026-12-08 00:43:36Z |
 | T1530 | Collection | `aws_s3_bucket_policy_public.yml` | CloudTrail PutBucketPolicy / PutBucketAcl / PublicAccessBlock | **PASS real fixture** (+ neg) | **PASS v2 converted query** (11; neg 0) | `bucketPolicy` flattened; raw string normalized by `05` |
-| T1098 | Persistence | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicyVersion | **PASS synthetic** (3 pos / 3 neg) | **PASS temp ELK** (3; neg 0) | `policyDocument` must be keyword for regex |
+| T1098 | Persistence | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicyVersion | **PASS synthetic** (4 pos / 4 neg) | **PASS temp ELK** (4; neg 0) | `policyDocument` must be keyword for regex; key order is not fixed |
 | T1685.002 | Defense Impairment | `aws_cloudtrail_event_selectors_modified.yml` | CloudTrail PutEventSelectors | **PASS synthetic** (2 pos / 2 neg) | **PASS temp ELK** (2; neg 0) | PutInsightSelectors empty-array out of scope |
 
 ## S3 rule coverage detail
@@ -41,8 +41,16 @@ private policy with `"Action":"*"` or `"Resource":"*"` no longer produces a
 false positive. It was verified in both `sigma match` and Elasticsearch 8.17
 `flattened`.
 
+The IAM inline-admin rule splits the document checks into `contains: '"Allow"'`
+plus independent `Action` and `Resource` regexes, so `Action`/`Resource` may come
+before `Effect` and a `Resource` array (`["*"]`) is covered. A policy that mixes a
+non-Allow statement containing the literal text `"Allow"` with an admin
+action/resource in another statement can cross-match in `sigma match` and
+Elasticsearch; triage such mixed documents before suppressing. `policyDocument`
+must be mapped as `keyword` for the Lucene regex.
+
 Tested: 5 rules with real events (admin policy, access key, StopLogging,
 UpdateTrail, ConsoleLogin), 1 rule with a real fixture plus an ELK v2 converted
 query (S3 public policy), and 2 rules with synthetic fixtures (IAM inline admin,
 CloudTrail event selectors). All eight rules have positive and negative tests;
-the suite has 49 cases (20 S3 cases: 11 positive / 9 negative).
+the suite has 51 cases (20 S3 cases: 11 positive / 9 negative).

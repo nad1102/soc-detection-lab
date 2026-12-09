@@ -16,7 +16,7 @@ soc-detection-lab/
 ├─ reports/report-3.md · report-template.md · case-study-windows-01.md
 ├─ tests/windows/ · tests/run-windows-tests.ps1
 ├─ tests/elastic/ · tests/elastic/run-elastic-tests.ps1
-└─ cloud-aws/ (8 Sigma rules, 49 tests, scripts, terraform, evidence, case study)
+└─ cloud-aws/ (8 Sigma rules, 51 tests, scripts, terraform, evidence, case study)
 ```
 
 Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
@@ -112,7 +112,7 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 # Windows rules: JSON logic + sliding-window edge cases (24 cases)
 pwsh -File tests\run-windows-tests.ps1
 
-# Cloud rules: 8 CloudTrail rules, 49 positive/negative cases
+# Cloud rules: 8 CloudTrail rules, 51 positive/negative cases
 pwsh -File cloud-aws\tests\run-tests.ps1
 
 # Optional: run Windows rules against the live ELK lab (23 cases, not CI)
@@ -127,7 +127,7 @@ ELK suite executes the same queries/EQL against Elastic (23/23 cases; R4 is a
 cardinality equivalent in the fast suite, and the real New Terms engine is
 validated separately by `tests/elastic/run-new-terms-test.ps1`; R3/R5/R6/R7
 read their EQL from the rule files). The cloud suite covers eight CloudTrail
-rules (49/49 cases). GitHub Actions validates both Sigma directories and runs
+rules (51/51 cases). GitHub Actions validates both Sigma directories and runs
 the JSON suites on every push and pull request.
 
 ## What I can do for you

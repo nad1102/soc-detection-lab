@@ -11,7 +11,7 @@ Elastic `cloudtrail-aws-2026.12`.
 Five rules were validated with real events, one with a real fixture plus an ELK
 v2 converted query, and two with synthetic fixtures (IAM inline admin policy,
 CloudTrail event selectors). All eight rules have positive and negative tests;
-the suite has 49 cases. A false positive in the S3 public policy rule was found
+the suite has 51 cases. A false positive in the S3 public policy rule was found
 during review and fixed before commit.
 
 ## Scope
@@ -62,7 +62,7 @@ are redacted.
 | CloudTrail stopped/deleted | PASS real | 1 | StopLogging |
 | CloudTrail updated | PASS real | local | Event at 2026-12-08 00:43:36Z |
 | S3 public policy | PASS local + ELK converted query | 1 | `sigma convert` Lucene; negative = 0 |
-| IAM inline admin policy | PASS synthetic | 3 | 3 positive / 3 negative; ELK regex query |
+| IAM inline admin policy | PASS synthetic | 4 | 4 positive / 4 negative; ELK regex query 4/0 |
 | CloudTrail event selectors | PASS synthetic | 2 | 2 positive / 2 negative; ELK query |
 
 ## Tuning notes

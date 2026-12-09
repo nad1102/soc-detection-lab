@@ -41,8 +41,8 @@ variable "budget_limit_usd" {
 
 variable "budget_alert_usd" {
   description = "Absolute spend threshold in USD for the budget alert."
-  type        = string
-  default     = "0.01"
+  type        = number
+  default     = 0.01
 }
 
 variable "budget_alert_email" {

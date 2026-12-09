@@ -76,8 +76,8 @@
     {
       "techniqueID": "T1053.005",
       "tactic": "persistence",
-      "color": "#1b5e20",
-      "comment": "R6: schtasks /create with suspicious path/tool; 2 positive + 2 negative; Security 4698 mapped in case study.",
+      "color": "#f9a825",
+      "comment": "R6: schtasks /create with suspicious path/tool; 2 positive + 2 negative. Security 4698 was captured in Scenario 5; the R6 Sysmon EventID 1 fixture is lab-style/synthetic, hence amber.",
       "enabled": true,
       "metadata": [],
       "links": [],

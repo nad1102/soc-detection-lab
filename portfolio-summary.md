@@ -1,7 +1,7 @@
 # Portfolio summary — SOC detection lab
 
 Windows lab: five scenarios, seven rules, ten hunting queries. Cloud lab: eight
-CloudTrail rules, 49 positive/negative tests. Numbers below are measured, not
+CloudTrail rules, 51 positive/negative tests. Numbers below are measured, not
 estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
@@ -10,7 +10,7 @@ estimated.
 | 2. PowerShell | T1059.001 | 4104 `IEX`/`DownloadString` blocks | R2 threshold 3/host/5m | `screenshots/scenario-2/` |
 | 3. Cloud sign-in | T1078.004 | Public 5 events + synthetic fixture 250 | R4 New Terms 30d | `screenshots/scenario-3/` (partial) |
 | 4. Office macro | T1204.002 | EVTX positive 4 events / OTRF negative 2 | R5 query | `screenshots/scenario-4/` (partial) |
-| 5. Scheduled task | T1053.005 | 4698 (13 events) + Sysmon schtasks | hunting Q6 (no rule) | `screenshots/scenario-5/` |
+| 5. Scheduled task | T1053.005 | 4698 (13 events) + Sysmon schtasks | R6 query + hunting Q6 | `screenshots/scenario-5/` |
 
 ## Key results
 
@@ -27,7 +27,7 @@ estimated.
 - 8 Sigma rules: ConsoleLogin no-MFA, IAM access key, AdministratorAccess,
   CloudTrail StopLogging/DeleteTrail, UpdateTrail, public S3 policy/ACL,
   inline/custom IAM admin policy, and CloudTrail event selectors weakened.
-- 49/49 positive/negative tests; 5 rules validated with real events, 1 with a
+- 51/51 positive/negative tests; 5 rules validated with real events, 1 with a
   real-event fixture plus an exact Sigma-to-Elastic converted query, and 2 with
   synthetic fixtures (IAM inline admin, event selectors).
 - Windows rules: 24/24 JSON logic fixtures and 23/23 live Elastic queries/EQL
