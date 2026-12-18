@@ -37,22 +37,12 @@ jobs:
         shell: pwsh
         run: ./tests/run-windows-tests.ps1
 
-      - name: Secret pattern scan (history)
+      - name: Secret & principal pattern scan (all history)
         shell: bash
         run: |
-          if git grep -n -I -E "AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|SecretAccessKey|aws_secret_access_key" $(git rev-list --all) -- . ':(exclude).github/workflows/*'; then
-            echo "secret pattern found in history"
+          if git grep -n -I -E "AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIDA[0-9A-Z]{16}|AROA[0-9A-Z]{16}|SecretAccessKey|aws_secret_access_key|BEGIN [A-Z ]*PRIVATE KEY" $(git rev-list --all) -- . ':(exclude).github/workflows/*'; then
+            echo "secret or AWS principal pattern found in history"
             exit 1
           else
-            echo "no secret patterns in history"
-          fi
-
-      - name: Secret pattern scan (HEAD AWS principal IDs)
-        shell: bash
-        run: |
-          if git grep -n -I -E "AIDA[0-9A-Z]{16}|AROA[0-9A-Z]{16}" HEAD -- . ':(exclude).github/workflows/*'; then
-            echo "AWS principal ID pattern found in HEAD"
-            exit 1
-          else
-            echo "no AIDA/AROA patterns in HEAD"
+            echo "no secret or principal patterns in history"
           fi
