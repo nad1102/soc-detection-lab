@@ -1,0 +1,49 @@
+title: SOCLAB R2a - PowerShell 4104 download cradle or AMSI tamper
+id: 9def5440-3ba8-4cb0-a1cd-c0b891a9fcf4
+name: soclab_r2a_ps_cradle_amsi
+status: experimental
+description: >-
+  Single-event high-confidence rule for PowerShell 4104 script blocks that
+  combine a download primitive with IEX/Invoke-Expression, or reference AMSI
+  tampering. Closes the false negative where a single-block cradle fell below
+  R2's 3-per-host/5m burst threshold.
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+author: SOC lab
+date: 2026-12-18
+logsource:
+  product: windows
+  service: powershell
+detection:
+  selection:
+    EventID: 4104
+  download:
+    ScriptBlockText|contains:
+      - DownloadString
+      - DownloadFile
+      - DownloadData
+      - Net.WebClient
+      - Invoke-WebRequest
+      - Invoke-RestMethod
+      - Start-BitsTransfer
+  exec:
+    ScriptBlockText|contains:
+      - IEX
+      - Invoke-Expression
+  amsi:
+    ScriptBlockText|contains:
+      - amsiInitFailed
+      - AmsiUtils
+      - AmsiScanBuffer
+  condition: selection and ((download and exec) or amsi)
+fields:
+  - Computer
+  - ScriptBlockText
+falsepositives:
+  - Chocolatey and package bootstrap installers (e.g. iex ((New-Object System.Net.WebClient).DownloadString(...)))
+  - Signed admin bootstrap scripts
+  - Authorized security testing
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001

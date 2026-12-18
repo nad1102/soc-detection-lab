@@ -42,11 +42,9 @@ function Add-WinlogFields {
   if (-not $Event.PSObject.Properties["EventID"]) { return $Event }
   $eid = [string]$Event.EventID
   $eventData = @{}
-  foreach ($name in @("TargetUserName", "IpAddress", "LogonType", "ParentImage", "Image", "CommandLine", "TargetImage", "SourceImage", "GrantedAccess")) {
+  foreach ($name in @("TargetUserName", "IpAddress", "LogonType", "ParentImage", "Image", "CommandLine", "TargetImage", "SourceImage", "GrantedAccess", "TaskContent", "TaskName")) {
     if ($Event.PSObject.Properties[$name]) {
-      $value = [string]$Event.$name
-      if ($name -in @("ParentImage", "Image", "CommandLine", "TargetImage", "SourceImage")) { $value = $value.ToLowerInvariant() }
-      $eventData[$name] = $value
+      $eventData[$name] = [string]$Event.$name
     }
   }
   $Event | Add-Member -NotePropertyName "event" -NotePropertyValue @{ code = ($eid -as [int]) } -Force
@@ -79,6 +77,8 @@ function Reset-Index {
                 "TargetImage" = @{ type = "keyword" }
                 "SourceImage" = @{ type = "keyword" }
                 "GrantedAccess" = @{ type = "keyword" }
+                "TaskContent" = @{ type = "keyword" }
+                "TaskName" = @{ type = "keyword" }
               }
             }
           }
@@ -121,29 +121,59 @@ function Get-MaxTimeBucketCount {
   return $max
 }
 
-function Test-Eql {
+function Get-MaxTimeBucketCardinality {
+  param($Response, [string]$TimeAgg, [string]$TermAgg, [string]$CardAgg)
+  $max = 0
+  $buckets = $Response.aggregations.$TimeAgg.buckets
+  if (-not $buckets) { return 0 }
+  foreach ($bucket in $buckets) {
+    $terms = $bucket.$TermAgg.buckets
+    if (-not $terms) { continue }
+    foreach ($term in $terms) {
+      $val = [int]$term.$CardAgg.value
+      if ($val -gt $max) { $max = $val }
+    }
+  }
+  return $max
+}
+
+function Get-EqlCount {
   param([string]$Index, [string]$Query)
-  $body = @{ query = $Query; size = 10 } | ConvertTo-Json -Depth 5
+  $body = @{ query = $Query; size = 20 } | ConvertTo-Json -Depth 5
   $r = Invoke-RestMethod -Uri "$Elastic/$Index/_eql/search" -Method Post -Headers $headers `
     -ContentType "application/json" -Body $body
-  if ([int]$r.hits.total.value -gt 0) { return $true }
-  if ($r.hits.sequences -and $r.hits.sequences.Count -gt 0) { return $true }
-  if ($r.hits.events -and $r.hits.events.Count -gt 0) { return $true }
-  return $false
+  if ($r.hits.sequences -and $r.hits.sequences.Count -gt 0) { return $r.hits.sequences.Count }
+  if ($r.hits.events -and $r.hits.events.Count -gt 0) { return $r.hits.events.Count }
+  return [int]$r.hits.total.value
+}
+
+function Test-Eql {
+  param([string]$Index, [string]$Query)
+  return ((Get-EqlCount $Index $Query) -gt 0)
 }
 
 try {
   $r1Rule = Get-Content (Join-Path $rulesRoot "R1.ndjson") -Raw | ConvertFrom-Json
+  $r1bRule = Get-Content (Join-Path $rulesRoot "R1b.ndjson") -Raw | ConvertFrom-Json
   $r2Rule = Get-Content (Join-Path $rulesRoot "R2.ndjson") -Raw | ConvertFrom-Json
   $r3Rule = Get-Content (Join-Path $rulesRoot "R3.ndjson") -Raw | ConvertFrom-Json
+  $r5Rule = Get-Content (Join-Path $rulesRoot "R5.ndjson") -Raw | ConvertFrom-Json
+  $r6Rule = Get-Content (Join-Path $rulesRoot "R6.ndjson") -Raw | ConvertFrom-Json
+  $r6bRule = Get-Content (Join-Path $rulesRoot "R6b.ndjson") -Raw | ConvertFrom-Json
+  $r7Rule = Get-Content (Join-Path $rulesRoot "R7.ndjson") -Raw | ConvertFrom-Json
 
-  # R1: threshold from rules/R1.ndjson, 10m time buckets.
+  # R1: threshold from rules/R1.ndjson, 10m time buckets, excluding machine accounts.
   Reset-Index "soclab-win-r1-pos" (Join-Path $windowsFixtures "R1-positive.jsonl")
   Reset-Index "soclab-win-r1-neg" (Join-Path $windowsFixtures "R1-negative.jsonl")
   Reset-Index "soclab-win-r1-window-neg" (Join-Path $windowsFixtures "R1-window-negative.jsonl")
   $r1Body = @{
     size = 0
-    query = @{ term = @{ "winlog.event_id" = "4625" } }
+    query = @{
+      bool = @{
+        filter = @(@{ term = @{ "winlog.event_id" = "4625" } })
+        must_not = @(@{ wildcard = @{ "winlog.event_data.TargetUserName" = "*$" } })
+      }
+    }
     aggs = @{
       by_time = @{
         date_histogram = @{ field = "@timestamp"; fixed_interval = "10m" }
@@ -159,6 +189,38 @@ try {
   Add-Result "R1 Elastic 4-failure negative" ((Get-MaxTimeBucketCount $r1n "by_time" "users") -lt $r1Threshold) "max/10m=$((Get-MaxTimeBucketCount $r1n 'by_time' 'users'))"
   Add-Result "R1 Elastic spread negative" ((Get-MaxTimeBucketCount $r1w "by_time" "users") -lt $r1Threshold) "max/10m=$((Get-MaxTimeBucketCount $r1w 'by_time' 'users')) over 12m"
 
+  # R1b: password spray, terms on IpAddress + cardinality of TargetUserName per 10m bucket >= 5.
+  Reset-Index "soclab-win-r1b-pos" (Join-Path $windowsFixtures "R1b-positive.jsonl")
+  Reset-Index "soclab-win-r1b-neg" (Join-Path $windowsFixtures "R1b-negative.jsonl")
+  $r1bBody = @{
+    size = 0
+    query = @{
+      bool = @{
+        filter = @(@{ term = @{ "winlog.event_id" = "4625" } })
+        must_not = @(
+          @{ wildcard = @{ "winlog.event_data.TargetUserName" = "*$" } },
+          @{ terms = @{ "winlog.event_data.IpAddress" = @("-", "127.0.0.1", "::1") } }
+        )
+      }
+    }
+    aggs = @{
+      by_time = @{
+        date_histogram = @{ field = "@timestamp"; fixed_interval = "10m" }
+        aggs = @{
+          ips = @{
+            terms = @{ field = "winlog.event_data.IpAddress"; size = 50 }
+            aggs = @{ distinct_users = @{ cardinality = @{ field = "winlog.event_data.TargetUserName" } } }
+          }
+        }
+      }
+    }
+  } | ConvertTo-Json -Depth 12
+  $r1bp = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1b-pos/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1bBody
+  $r1bn = Invoke-RestMethod -Uri "$Elastic/soclab-win-r1b-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r1bBody
+  $r1bCardThreshold = [int]$r1bRule.threshold.cardinality[0].value
+  Add-Result "R1b Elastic spray positive" ((Get-MaxTimeBucketCardinality $r1bp "by_time" "ips" "distinct_users") -ge $r1bCardThreshold) "max_users/10m=$((Get-MaxTimeBucketCardinality $r1bp 'by_time' 'ips' 'distinct_users')) threshold=$r1bCardThreshold"
+  Add-Result "R1b Elastic same-user negative" ((Get-MaxTimeBucketCardinality $r1bn "by_time" "ips" "distinct_users") -lt $r1bCardThreshold) "max_users/10m=$((Get-MaxTimeBucketCardinality $r1bn 'by_time' 'ips' 'distinct_users'))"
+
   # R2: threshold from rules/R2.ndjson; query the ScriptBlockText text field so
   # script blocks longer than 256 characters are still searchable.
   Reset-Index "soclab-win-r2-pos" (Join-Path $windowsFixtures "R2-positive.jsonl")
@@ -173,7 +235,10 @@ try {
         filter = @(@{ term = @{ "winlog.event_id" = "4104" } })
         should = @(
           @{ match_phrase = @{ ScriptBlockText = "DownloadString" } },
+          @{ match_phrase = @{ ScriptBlockText = "DownloadFile" } },
+          @{ match_phrase = @{ ScriptBlockText = "Net.WebClient" } },
           @{ match_phrase = @{ ScriptBlockText = "IEX" } },
+          @{ match_phrase = @{ ScriptBlockText = "Invoke-Expression" } },
           @{ match_phrase = @{ ScriptBlockText = "FromBase64String" } },
           @{ match_phrase = @{ ScriptBlockText = "amsiInitFailed" } }
         )
@@ -198,6 +263,56 @@ try {
   Add-Result "R2 Elastic spread negative" ((Get-MaxTimeBucketCount $r2w "by_time" "hosts") -lt $r2Threshold) "max/5m=$((Get-MaxTimeBucketCount $r2w 'by_time' 'hosts')) over 6m"
   Add-Result "R2 Elastic lowercase positive" ((Get-MaxTimeBucketCount $r2l "by_time" "hosts") -ge $r2Threshold) "case-insensitive query"
   Add-Result "R2 Elastic long block positive" ((Get-MaxTimeBucketCount $r2long "by_time" "hosts") -ge $r2Threshold) "ScriptBlockText >300 chars still indexed"
+
+  # R2a: single-event cradle / AMSI tamper on ScriptBlockText (simple analyzer).
+  Reset-Index "soclab-win-r2a-pos" (Join-Path $windowsFixtures "R2a-positive.jsonl")
+  Reset-Index "soclab-win-r2a-neg" (Join-Path $windowsFixtures "R2a-negative.jsonl")
+  $r2aBody = @{
+    query = @{
+      bool = @{
+        filter = @(@{ term = @{ "winlog.event_id" = "4104" } })
+        should = @(
+          @{
+            bool = @{
+              filter = @(
+                @{
+                  bool = @{
+                    should = @(
+                      @{ match_phrase = @{ ScriptBlockText = "DownloadString" } },
+                      @{ match_phrase = @{ ScriptBlockText = "DownloadFile" } },
+                      @{ match_phrase = @{ ScriptBlockText = "DownloadData" } },
+                      @{ match_phrase = @{ ScriptBlockText = "Net.WebClient" } },
+                      @{ match_phrase = @{ ScriptBlockText = "Invoke-WebRequest" } },
+                      @{ match_phrase = @{ ScriptBlockText = "Invoke-RestMethod" } },
+                      @{ match_phrase = @{ ScriptBlockText = "Start-BitsTransfer" } }
+                    )
+                    minimum_should_match = 1
+                  }
+                },
+                @{
+                  bool = @{
+                    should = @(
+                      @{ match_phrase = @{ ScriptBlockText = "IEX" } },
+                      @{ match_phrase = @{ ScriptBlockText = "Invoke-Expression" } }
+                    )
+                    minimum_should_match = 1
+                  }
+                }
+              )
+            }
+          },
+          @{ match_phrase = @{ ScriptBlockText = "amsiInitFailed" } },
+          @{ match_phrase = @{ ScriptBlockText = "AmsiUtils" } },
+          @{ match_phrase = @{ ScriptBlockText = "AmsiScanBuffer" } }
+        )
+        minimum_should_match = 1
+      }
+    }
+  } | ConvertTo-Json -Depth 15
+  $r2ap = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2a-pos/_count" -Method Post -Headers $headers -ContentType "application/json" -Body $r2aBody
+  $r2an = Invoke-RestMethod -Uri "$Elastic/soclab-win-r2a-neg/_count" -Method Post -Headers $headers -ContentType "application/json" -Body $r2aBody
+  Add-Result "R2a Elastic positive" ([int]$r2ap.count -eq 3) "hits=$($r2ap.count) expected=3"
+  Add-Result "R2a Elastic negative" ([int]$r2an.count -eq 0) "hits=$($r2an.count) expected=0"
 
   # R3: run the actual EQL query from rules/R3.ndjson.
   Reset-Index "soclab-win-r3-pos" (Join-Path $windowsFixtures "R3-positive.jsonl")
@@ -242,34 +357,39 @@ try {
   $r4failed = Invoke-RestMethod -Uri "$Elastic/soclab-win-r4-failed-country-neg/_search" -Method Post -Headers $headers -ContentType "application/json" -Body $r4Body
   Add-Result "R4 Elastic failed-login negative" (-not (Test-R4Response $r4failed)) "ResultType 50126 ignored"
 
-  # R5: run the EQL block from detections/elastic/rules.eql. The KQL string in
-  # rules/R5.ndjson is Kibana syntax, not Lucene/query_string syntax.
+  # R5: run the exact deployed EQL query from rules/R5.ndjson (case-preserving paths).
   Reset-Index "soclab-win-r5-pos" (Join-Path $windowsFixtures "R5-positive.json")
+  Reset-Index "soclab-win-r5-ext-pos" (Join-Path $windowsFixtures "R5-positive-extended.jsonl")
   Reset-Index "soclab-win-r5-neg" (Join-Path $windowsFixtures "R5-negative.json")
-  $eqlText = Get-Content (Join-Path $repoRoot "detections\elastic\rules.eql") -Raw
-  $r5EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "1".*?(?=\r?\n\r?\n//|\z)')
-  if (-not $r5EqlMatch.Success) { throw "Could not extract the R5 EQL block from detections/elastic/rules.eql" }
-  $r5Eql = $r5EqlMatch.Value.Trim()
-  Add-Result "R5 Elastic positive" (Test-Eql "soclab-win-r5-pos" $r5Eql) "EQL from detections/elastic/rules.eql"
+  $r5Eql = $r5Rule.query
+  $r5ExtHits = Get-EqlCount "soclab-win-r5-ext-pos" $r5Eql
+  Add-Result "R5 Elastic positive" (Test-Eql "soclab-win-r5-pos" $r5Eql) "EQL from rules/R5.ndjson"
+  Add-Result "R5 Elastic extended positive" ($r5ExtHits -eq 2) "uppercase POWERPNT/OUTLOOK hits=$r5ExtHits"
   Add-Result "R5 Elastic negative" (-not (Test-Eql "soclab-win-r5-neg" $r5Eql)) "explorer -> cmd"
 
-  # R6: schtasks /create with suspicious command path/tool.
+  # R6: exact deployed EQL query from rules/R6.ndjson.
   Reset-Index "soclab-win-r6-pos" (Join-Path $windowsFixtures "R6-positive.jsonl")
   Reset-Index "soclab-win-r6-neg" (Join-Path $windowsFixtures "R6-negative.jsonl")
-  $r6EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "1" and\s+winlog\.event_data\.Image : "\*schtasks\.exe".*?(?=\r?\n\r?\n//|\z)')
-  if (-not $r6EqlMatch.Success) { throw "Could not extract the R6 EQL block from detections/elastic/rules.eql" }
-  $r6Eql = $r6EqlMatch.Value.Trim()
-  Add-Result "R6 Elastic positive" (Test-Eql "soclab-win-r6-pos" $r6Eql) "schtasks -> powershell/public"
+  $r6Eql = $r6Rule.query
+  $r6Hits = Get-EqlCount "soclab-win-r6-pos" $r6Eql
+  Add-Result "R6 Elastic positive" ($r6Hits -eq 4) "schtasks /create and -create hits=$r6Hits"
   Add-Result "R6 Elastic negative" (-not (Test-Eql "soclab-win-r6-neg" $r6Eql)) "query and benign task"
 
-  # R7: LSASS process_access with credential-dump rights.
+  # R6b: Security 4698 TaskContent EQL from rules/R6b.ndjson.
+  Reset-Index "soclab-win-r6b-pos" (Join-Path $windowsFixtures "R6b-positive.jsonl")
+  Reset-Index "soclab-win-r6b-neg" (Join-Path $windowsFixtures "R6b-negative.jsonl")
+  $r6bEql = $r6bRule.query
+  $r6bHits = Get-EqlCount "soclab-win-r6b-pos" $r6bEql
+  Add-Result "R6b Elastic positive" ($r6bHits -eq 2) "4698 TaskContent hits=$r6bHits"
+  Add-Result "R6b Elastic negative" (-not (Test-Eql "soclab-win-r6b-neg" $r6bEql)) "vendor + OS xmlns tasks"
+
+  # R7: LSASS process_access EQL from rules/R7.ndjson (masquerade-resistant full-path filter).
   Reset-Index "soclab-win-r7-pos" (Join-Path $windowsFixtures "R7-positive.jsonl")
   Reset-Index "soclab-win-r7-neg" (Join-Path $windowsFixtures "R7-negative.jsonl")
-  $r7EqlMatch = [regex]::Match($eqlText, '(?ms)^any where winlog\.event_id == "10".*?(?=\r?\n\r?\n//|\z)')
-  if (-not $r7EqlMatch.Success) { throw "Could not extract the R7 EQL block from detections/elastic/rules.eql" }
-  $r7Eql = $r7EqlMatch.Value.Trim()
-  Add-Result "R7 Elastic positive" (Test-Eql "soclab-win-r7-pos" $r7Eql) "procdump/powershell -> lsass"
-  Add-Result "R7 Elastic negative" (-not (Test-Eql "soclab-win-r7-neg" $r7Eql)) "MsMpEng and 0x1000"
+  $r7Eql = $r7Rule.query
+  $r7Hits = Get-EqlCount "soclab-win-r7-pos" $r7Eql
+  Add-Result "R7 Elastic positive" ($r7Hits -eq 3) "procdump/powershell/masqueraded svchost hits=$r7Hits"
+  Add-Result "R7 Elastic negative" (-not (Test-Eql "soclab-win-r7-neg" $r7Eql)) "Defender paths and 0x1000"
 }
 finally {
   # Always remove the temporary lab indices, including the extra edge-case ones.

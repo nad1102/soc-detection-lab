@@ -1,2 +1,3 @@
 {"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\Program Files\\Windows Defender\\MsMpEng.exe","GrantedAccess":"0x1010","User":"NT AUTHORITY\\SYSTEM","@timestamp":"2026-12-09T00:12:00Z"}
 {"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\Tools\\unknown.exe","GrantedAccess":"0x1000","User":"CORP\\eve","@timestamp":"2026-12-09T00:13:00Z"}
+{"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.24090.11-0\\MsMpEng.exe","GrantedAccess":"0x1010","User":"NT AUTHORITY\\SYSTEM","@timestamp":"2026-12-09T00:14:00Z"}

@@ -6,6 +6,7 @@ references:
   - https://attack.mitre.org/techniques/T1078/004/
 author: SOC lab
 date: 2026-12-07
+modified: 2026-12-18
 tags:
   - attack.initial-access
   - attack.stealth
@@ -19,9 +20,15 @@ detection:
     eventName: ConsoleLogin
     responseElements.ConsoleLogin: Success
     additionalEventData.MFAUsed: 'No'
-  condition: selection
+  filter_federated:
+    userIdentity.type:
+      - AssumedRole
+      - FederatedUser
+      - SAMLUser
+      - WebIdentityUser
+  condition: selection and not filter_federated
 falsepositives:
-  - Legitimate users who have not enrolled MFA yet
-  - Federated/SSO logins where MFA is enforced upstream
+  - Legitimate IAM users who have not enrolled MFA yet
+  - Root logins without MFA (also covered by aws_root_account_activity.yml)
 level: medium
 

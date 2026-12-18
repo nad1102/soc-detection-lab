@@ -41,3 +41,27 @@ level: high
 tags:
   - attack.execution
   - attack.t1059.001
+---
+title: SOCLAB R1b - Password spray (5 distinct users from 1 IP in 10 minutes)
+id: f6599bfe-9852-41af-a1d1-0002dea1c404
+status: experimental
+description: >-
+  Sigma 2.0 value_count correlation: failed logons for at least 5 distinct
+  TargetUserName values from the same IpAddress within 10 minutes.
+author: SOC lab
+date: 2026-12-18
+correlation:
+  type: value_count
+  rules:
+    - soclab_r1_failed_logon
+  group-by:
+    - IpAddress
+  timespan: 10m
+  condition:
+    field: TargetUserName
+    gte: 5
+level: medium
+tags:
+  - attack.credential-access
+  - attack.t1110.003
+

@@ -32,3 +32,7 @@ tags:
 # correlation lives in EQL:
 #   sequence by TargetUserName, IpAddress with maxspan=15m
 #     [4625] with runs=5 [4624 and LogonType in ("3","10")]
+# Caveat: EQL `sequence by TargetUserName` is case-sensitive (4625 records
+# the user-typed string while 4624 records the canonical SAM name) and
+# IpAddress may be "-" for some local logon types. Recommended fix: add a
+# lowercase normalized field at ingest (not applied due to lab pipeline guardrail).

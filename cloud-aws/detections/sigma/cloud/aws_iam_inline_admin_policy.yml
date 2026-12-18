@@ -2,12 +2,14 @@ title: AWS IAM inline or custom policy grants admin wildcard
 id: 8cf4a94e-6da2-4bb4-9a0f-d1718a04ace9
 status: experimental
 description: >-
-  PutUserPolicy, PutRolePolicy, PutGroupPolicy, or CreatePolicyVersion writes a
-  policy document that allows Action "*" or "iam:*" on Resource "*".
+  PutUserPolicy, PutRolePolicy, PutGroupPolicy, CreatePolicy, or
+  CreatePolicyVersion writes a policy document that allows Action "*", "*:*",
+  "iam:*", or NotAction on Resource "*".
 references:
   - https://attack.mitre.org/techniques/T1098/
 author: SOC lab
 date: 2026-12-09
+modified: 2026-12-18
 tags:
   - attack.persistence
   - attack.privilege-escalation
@@ -22,6 +24,7 @@ detection:
       - PutUserPolicy
       - PutRolePolicy
       - PutGroupPolicy
+      - CreatePolicy
       - CreatePolicyVersion
   selection_allow:
     requestParameters.policyDocument|contains: '"Allow"'
@@ -29,12 +32,14 @@ detection:
   # pySigma's Lucene backend rejects \t inside a character class; \s* is
   # accepted and was verified in Elasticsearch 8.17 Lucene regex.
   selection_admin_action:
-    requestParameters.policyDocument|re: '"Action"\s*:\s*("(\*|iam:\*)"|\[[^\]]*"(\*|iam:\*)"[^\]]*\])'
+    requestParameters.policyDocument|re: '"Action"\s*:\s*("(\*|\*:\*|iam:\*)"|\[[^\]]*"(\*|\*:\*|iam:\*)"[^\]]*\])'
+  selection_notaction:
+    requestParameters.policyDocument|re: '"NotAction"\s*:'
   selection_admin_resource:
     requestParameters.policyDocument|re: '"Resource"\s*:\s*("\*"|\[[^\]]*"\*"[^\]]*\])'
   filter_failed:
     errorCode|exists: true
-  condition: selection and selection_allow and selection_admin_action and selection_admin_resource and not filter_failed
+  condition: selection and selection_allow and (selection_admin_action or selection_notaction) and selection_admin_resource and not filter_failed
 fields:
   - eventName
   - requestParameters.userName

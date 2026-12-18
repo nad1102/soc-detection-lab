@@ -1,0 +1,31 @@
+title: AWS Root account activity detected
+id: a2beca9e-ef7a-42de-a83a-17348fe371b3
+status: experimental
+description: >-
+  Detects AWS CloudTrail events initiated by the AWS account root user,
+  excluding AWS-initiated service events.
+references:
+  - https://attack.mitre.org/techniques/T1078/004/
+author: SOC lab
+date: 2026-12-18
+tags:
+  - attack.privilege-escalation
+  - attack.t1078.004
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    userIdentity.type: Root
+  filter_service:
+    eventType: AwsServiceEvent
+  condition: selection and not filter_service
+fields:
+  - eventSource
+  - eventName
+  - awsRegion
+  - sourceIPAddress
+  - eventType
+falsepositives:
+  - Break-glass root access during account setup or billing recovery
+level: high

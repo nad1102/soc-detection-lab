@@ -9,48 +9,91 @@ sequence by winlog.event_data.TargetUserName, winlog.event_data.IpAddress
 // R2 - PowerShell 4104 keyword blocks (threshold 3 per host / 5m is done in
 // the alerting layer; this is the raw event filter)
 any where winlog.event_id == "4104" and
-  (message : "*DownloadString*" or message : "*IEX*" or
-   message : "*FromBase64String*" or message : "*amsiInitFailed*")
+  (message : "*DownloadString*" or message : "*DownloadFile*" or
+   message : "*Net.WebClient*" or message : "*IEX*" or
+   message : "*Invoke-Expression*" or message : "*FromBase64String*" or
+   message : "*amsiInitFailed*")
+
+// R2a - Single-event PowerShell 4104 download cradle or AMSI tamper
+any where winlog.event_id == "4104" and
+  (((message : "*DownloadString*" or message : "*DownloadFile*" or
+     message : "*DownloadData*" or message : "*Net.WebClient*" or
+     message : "*Invoke-WebRequest*" or message : "*Invoke-RestMethod*" or
+     message : "*Start-BitsTransfer*") and
+    (message : "*IEX*" or message : "*Invoke-Expression*")) or
+   (message : "*amsiInitFailed*" or message : "*AmsiUtils*" or
+    message : "*AmsiScanBuffer*"))
 
 // R5 - Office parent spawning a shell/LOLBin
 any where winlog.event_id == "1" and
-  (winlog.event_data.ParentImage : "*winword.exe" or
-   winlog.event_data.ParentImage : "*excel.exe") and
-  (winlog.event_data.Image : "*cmd.exe" or
-   winlog.event_data.Image : "*powershell.exe" or
-   winlog.event_data.Image : "*rundll32.exe" or
-   winlog.event_data.Image : "*mshta.exe" or
-   winlog.event_data.Image : "*wscript.exe" or
-   winlog.event_data.Image : "*regsvr32.exe" or
-   winlog.event_data.Image : "*certutil.exe" or
-   winlog.event_data.Image : "*bitsadmin.exe")
+  (winlog.event_data.ParentImage : "*\\winword.exe" or
+   winlog.event_data.ParentImage : "*\\excel.exe" or
+   winlog.event_data.ParentImage : "*\\outlook.exe" or
+   winlog.event_data.ParentImage : "*\\powerpnt.exe" or
+   winlog.event_data.ParentImage : "*\\msaccess.exe") and
+  (winlog.event_data.Image : "*\\cmd.exe" or
+   winlog.event_data.Image : "*\\powershell.exe" or
+   winlog.event_data.Image : "*\\pwsh.exe" or
+   winlog.event_data.Image : "*\\rundll32.exe" or
+   winlog.event_data.Image : "*\\mshta.exe" or
+   winlog.event_data.Image : "*\\wscript.exe" or
+   winlog.event_data.Image : "*\\cscript.exe" or
+   winlog.event_data.Image : "*\\regsvr32.exe" or
+   winlog.event_data.Image : "*\\certutil.exe" or
+   winlog.event_data.Image : "*\\bitsadmin.exe" or
+   winlog.event_data.Image : "*\\wmic.exe" or
+   winlog.event_data.Image : "*\\msbuild.exe" or
+   winlog.event_data.Image : "*\\schtasks.exe")
 
 // R6 - schtasks.exe creates a task whose command uses a suspicious path/tool.
-// The /create and path tokens are anchored (`*/create*`, `*\\temp\\*`,
-// `*\\users\\public\\*`) so `/query /tn "CreatePublicTempReport"` does not match.
+// Anchored tokens (`*/create*`, `*-create*`, `*\\temp\\*`, `*%temp%*`,
+// `*\\users\\public\\*`, `*%public%*`) avoid matching `/query /tn "CreatePublicTempReport"`.
 any where winlog.event_id == "1" and
-  winlog.event_data.Image : "*schtasks.exe" and
-  winlog.event_data.CommandLine : "*/create*" and
+  winlog.event_data.Image : "*\\schtasks.exe" and
+  (winlog.event_data.CommandLine : "*/create*" or
+   winlog.event_data.CommandLine : "*-create*") and
   (winlog.event_data.CommandLine : "*powershell*" or
    winlog.event_data.CommandLine : "*cmd.exe*" or
    winlog.event_data.CommandLine : "*mshta*" or
    winlog.event_data.CommandLine : "*wscript*" or
    winlog.event_data.CommandLine : "*appdata*" or
    winlog.event_data.CommandLine : "*\\temp\\*" or
-   winlog.event_data.CommandLine : "*\\users\\public\\*")
+   winlog.event_data.CommandLine : "*%temp%*" or
+   winlog.event_data.CommandLine : "*\\users\\public\\*" or
+   winlog.event_data.CommandLine : "*%public%*")
+
+// R6b - Security 4698 scheduled task created with suspicious TaskContent
+// (omits http:// / https:// because Task XML header uses xmlns="http://schemas.microsoft.com/...")
+any where winlog.event_id == "4698" and
+  (winlog.event_data.TaskContent : "*powershell*" or
+   winlog.event_data.TaskContent : "*cmd.exe*" or
+   winlog.event_data.TaskContent : "*mshta*" or
+   winlog.event_data.TaskContent : "*wscript*" or
+   winlog.event_data.TaskContent : "*cscript*" or
+   winlog.event_data.TaskContent : "*rundll32*" or
+   winlog.event_data.TaskContent : "*regsvr32*" or
+   winlog.event_data.TaskContent : "*\\AppData\\*" or
+   winlog.event_data.TaskContent : "*\\Temp\\*" or
+   winlog.event_data.TaskContent : "*%TEMP%*" or
+   winlog.event_data.TaskContent : "*\\Users\\Public\\*" or
+   winlog.event_data.TaskContent : "* -enc*")
 
 // R7 - process opens lsass.exe with credential-dump access rights
 any where winlog.event_id == "10" and
-  winlog.event_data.TargetImage : "*lsass.exe" and
+  winlog.event_data.TargetImage : "*\\lsass.exe" and
   winlog.event_data.GrantedAccess in
     ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff", "0x1038", "0x147a") and
-  not (winlog.event_data.SourceImage : "*svchost.exe" or
-       winlog.event_data.SourceImage : "*csrss.exe" or
-       winlog.event_data.SourceImage : "*wininit.exe" or
-       winlog.event_data.SourceImage : "*lsass.exe" or
-       winlog.event_data.SourceImage : "*MsMpEng.exe" or
-       winlog.event_data.SourceImage : "System")
+  not (winlog.event_data.SourceImage : (
+         "C:\\Windows\\System32\\svchost.exe",
+         "C:\\Windows\\System32\\csrss.exe",
+         "C:\\Windows\\System32\\wininit.exe",
+         "C:\\Windows\\System32\\lsass.exe",
+         "System"
+       ) or
+       winlog.event_data.SourceImage : "C:\\Program Files\\Windows Defender\\*" or
+       winlog.event_data.SourceImage : "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*")
 
-// R1 - threshold 5x4625 per user (implemented as a Kibana threshold rule)
+// R1 - threshold 5x4625 per user excluding machine accounts (Kibana threshold rule)
+// R1b - password spray: 5 distinct users from 1 IP in 10m (Kibana threshold cardinality rule)
 // R4 - new (UserPrincipalName, countryOrRegion) pair (Kibana New Terms rule,
 //      not expressible in EQL)

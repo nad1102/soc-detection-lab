@@ -27,18 +27,25 @@ real fixtures, synthetic edge cases and Elastic.
   not running, so no live Splunk execution).
 - ATT&CK Navigator layer: `../detections/attack-navigator-layer.json`.
 
-## Rules (8)
+## Rules (10)
 
 | Rule | Technique | Status |
 |---|---|---|
-| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + us-east-1 fixture + negative |
+| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + us-east-1 fixture + federated SSO & MFA negatives |
+| `aws_root_account_activity.yml` | T1078.004 | PASS real Root event (`attach-user-policy.json`, `mfaAuthenticated: false`) + synthetic pos + `AwsServiceEvent`/IAMUser negatives |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
-| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative |
+| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative (tagged `persistence` + `privilege-escalation`) |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
-| `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative |
+| `aws_cloudtrail_trail_weakened.yml` | T1685.002 | PASS real `UpdateTrail` (`isMultiRegionTrail: false`) + synthetic + `snsTopicName`-only & failed negatives |
+| `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative (downgraded to `low`; `trail_weakened` is the high-fidelity rule) |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches) |
-| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 4 positive / 4 negative; ELK regex query 4/0 |
-| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 2 positive / 2 negative; ELK query 2/0 |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 7 positive / 5 negative (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index not re-run after expansion |
+| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 5 positive / 3 negative (basic `ExcludeManagementEventSources` + `advancedEventSelectors`); ELK temp-index not re-run after expansion |
+
+> **Lab finding:** Inspecting the real lab `attach-user-policy.json` fixture
+> showed that lab admin actions were performed using `userIdentity.type: Root`
+> (`mfaAuthenticated: false`) — the exact operational risk
+> `aws_root_account_activity.yml` is designed to catch.
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
 the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
@@ -80,28 +87,32 @@ into an object before indexing, because Elasticsearch `flattened` rejects a
 string value for that field. This keeps one mapping for object and string
 events; the Sigma rule still covers the raw string for non-Elastic backends.
 For the IAM inline-admin rule, `requestParameters.policyDocument` is mapped as
-`keyword` so the Lucene regex runs; the temporary ELK validation index returned
-3 positives / 0 negatives.
+`keyword` so the Lucene regex runs.
 
-## IAM inline admin policy rule
+## IAM inline/custom admin policy rule
 
 `aws_iam_inline_admin_policy.yml` covers `PutUserPolicy`, `PutRolePolicy`,
-`PutGroupPolicy`, and `CreatePolicyVersion` when the policy document has
-`"Allow"` plus `"Action": "*"` or `"iam:*"` on `"Resource": "*"` or `["*"]`.
-The checks are split so key order does not matter (`Action`/`Resource` may come
-before `Effect`). It requires `errorCode` to be absent. Fixtures include 4
-positives and 4 negatives (read-only, `Deny + *`, failed call, and a reordered
-`Deny` with a `Resource` array). A policy that mixes a non-Allow statement
-containing the literal text `"Allow"` with an admin action/resource in another
-statement can cross-match; triage before suppressing.
+`PutGroupPolicy`, `CreatePolicy` (closing the `CreatePolicy` → `AttachUserPolicy`
+escalation gap), and `CreatePolicyVersion` when the policy document has `"Allow"`
+plus `"Action": "*"`/`"*:*"`/`"iam:*"` or `"NotAction"` on `"Resource": "*"` or
+`["*"]`. The checks are split so key order does not matter (`Action`/`Resource`
+may come before `Effect`). It requires `errorCode` to be absent. Fixtures include
+7 positives and 5 negatives. A policy that mixes a non-Allow statement containing
+the literal text `"Allow"` with an admin action/resource in another statement can
+cross-match; triage before suppressing.
 
 ## CloudTrail event-selector rule
 
 `aws_cloudtrail_event_selectors_modified.yml` covers `PutEventSelectors` with
-`IncludeManagementEvents: false` or `ReadWriteType: ReadOnly`, and excludes
-failed calls. A full management/All selector is a negative test.
-`PutInsightSelectors` with an empty `insightSelectors` array is documented as
-out of scope because Sigma cannot reliably express an empty array.
+`IncludeManagementEvents: false`, `ReadWriteType: ReadOnly`, basic
+`ExcludeManagementEventSources` (`kms.amazonaws.com`, `rdsdata.amazonaws.com`),
+or `advancedEventSelectors` restricting `readOnly = true` or excluding an
+`eventSource` (`notEquals`), and excludes failed calls. Full basic and full
+`advancedEventSelectors` (`eventCategory equals ["Management"]`) are negative
+tests. `advancedEventSelectors` clauses can cross-match across `fieldSelectors`
+array objects; simply omitting a Management selector (= absence) and
+`PutInsightSelectors` with an empty `insightSelectors` array are documented as
+out of scope because Sigma cannot reliably express absence/empty arrays.
 
 ## How to run
 
@@ -111,10 +122,8 @@ powershell -File tests\run-tests.ps1
 ```
 
 The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs 51 positive and
-negative cases (including `Deny + *`, reordered `Action`/`Resource` before
-`Effect`, `Resource` array, `Principal.AWS` array, and `authenticated-read`) and
-exits non-zero on failure. GitHub Actions validates the
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs **69 positive
+and negative cases** and exits non-zero on failure. GitHub Actions validates the
 Sigma rules and runs the same suite on every push and pull request
 (`.github/workflows/detections.yml`).
 
@@ -137,29 +146,29 @@ Sigma rules and runs the same suite on every push and pull request
 
 ## Limitations
 
-- `ConsoleLogin` is region-agnostic in the rule. The real event was recorded in
-  `ap-southeast-2` (trail home region), while the synthetic fixture uses
-  `us-east-1`; query the trail home region for this account.
+- `ConsoleLogin` is region-agnostic in the rule and excludes federated identity
+  types (`AssumedRole`, `FederatedUser`, `SAMLUser`, `WebIdentityUser`). The
+  real event was recorded in `ap-southeast-2` (trail home region), while the
+  synthetic fixture uses `us-east-1`.
+- ELK temp-index validation was **not** re-run for the newly added/expanded
+  cloud rules (`trail_weakened`, `aws_root_account_activity`, `CreatePolicy`/`NotAction`,
+  `advancedEventSelectors`, federated ConsoleLogin); those are validated in the
+  69-case Sigma harness only.
 - The original snapshot `cloudtrail-aws-2026.12` dropped `bucketPolicy` because
   of a mapping conflict. The fixed main index `cloudtrail-aws-2026.12-main`
-  (87 docs) and validation v2 (87 docs) both map it as `flattened`. Use the
-  `cloudtrail-aws-main` alias for the fixed main, or `cloudtrail-aws-current`
-  for the replay validation index.
+  (87 docs) and validation v2 (87 docs) both map it as `flattened`.
 - The trail was switched to single-region and stopped after evidence capture.
   Future IAM and ConsoleLogin global events are not in this trail; use
   `cloudtrail lookup-events` in the relevant home region.
 - `sigma check` reports only the two intentional `escaped_wildcard` notices for
   `\*`. CI runs `sigma check -x escaped_wildcard` and requires zero errors,
   zero condition errors and zero remaining issues.
-- **Known cross-statement FP:** a policy that mixes a private `Allow` statement
-  with a `Deny` statement carrying `Principal: "*"` can cross-match in
-  `sigma match` on the parsed object **and** in Elasticsearch `flattened`,
-  because `flattened` has no nested boundary between `Statement` array elements.
-  Triage before suppressing.
+- **Known cross-statement FP:** mixed Allow+Deny S3 policies or mixed IAM
+  policies can cross-match in `sigma match` and Elasticsearch `flattened`.
 - **Out of scope:** account-level `PutAccountPublicAccessBlock` /
-  `DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
-  `PutObjectAcl`; `PutInsightSelectors` with an empty `insightSelectors` array
-  is also out of scope because Sigma cannot reliably express an empty array.
+  `DeleteAccountPublicAccessBlock`, object-level `PutObjectAcl`, omitted
+  Management selectors in `advancedEventSelectors`, and empty
+  `PutInsightSelectors`.
 - Terraform is validated only (`fmt -check`, `init -backend=false`, `validate`);
   `terraform apply` was not run.
 - Splunk SPL is conversion-verified only; Docker was not running, so no live

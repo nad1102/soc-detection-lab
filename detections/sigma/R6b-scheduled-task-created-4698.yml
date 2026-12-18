@@ -1,0 +1,44 @@
+title: SOCLAB R6b - Scheduled task created with suspicious command (EventID 4698)
+id: 09a241ce-c75e-4ad1-8e6c-2219932fe310
+status: experimental
+description: >-
+  Detects Windows Security EventID 4698 where TaskContent contains a
+  suspicious interpreter or staging path. Catches tasks registered via
+  Register-ScheduledTask or COM APIs that never spawn schtasks.exe. Requires
+  "Other Object Access Events" auditing. Note: http:// and https:// are omitted
+  because every Task Scheduler XML carries xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task",
+  making URL-in-arguments a known gap.
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: SOC lab
+date: 2026-12-18
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4698
+    TaskContent|contains:
+      - 'powershell'
+      - 'cmd.exe'
+      - 'mshta'
+      - 'wscript'
+      - 'cscript'
+      - 'rundll32'
+      - 'regsvr32'
+      - '\AppData\'
+      - '\Temp\'
+      - '%TEMP%'
+      - '\Users\Public\'
+      - ' -enc'
+  condition: selection
+fields:
+  - TaskName
+  - TaskContent
+  - SubjectUserName
+falsepositives:
+  - Administrative scheduled tasks invoking PowerShell from controlled paths
+level: medium
+tags:
+  - attack.persistence
+  - attack.t1053.005

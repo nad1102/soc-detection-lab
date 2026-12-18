@@ -31,3 +31,6 @@ tags:
   - attack.t1078.004
 # NOTE: New Terms = fields UserPrincipalName + Location.countryOrRegion,
 # history_window_start now-30d, evaluated in Elastic (no Sigma equivalent).
+# Schema note: fixture mixes Sentinel ResultType with Graph-style
+# Location.countryOrRegion (Sentinel SigninLogs uses LocationDetails.countryOrRegion).
+# New Terms has a 30-day cold-start window where every user/country pair appears new.

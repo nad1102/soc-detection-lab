@@ -1,0 +1,26 @@
+<Sysmon schemaversion="4.90">
+  <EventFiltering>
+    <!-- Enable Event ID 10 (ProcessAccess) for lsass.exe.
+         SwiftOnSecurity sysmonconfig-export.xml omits LSASS ProcessAccess by default
+         to avoid log volume, which is why R7 could not fire on default lab telemetry. -->
+    <RuleGroup name="SOCLAB_LSASS_Access" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="is">C:\Windows\system32\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- Exclude only verified full-path system binaries and Defender directories
+         so masqueraded binaries (e.g. C:\Users\Public\svchost.exe) still log. -->
+    <RuleGroup name="SOCLAB_LSASS_Exclusions" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <SourceImage condition="is">C:\Windows\System32\svchost.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\csrss.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\wininit.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\lsass.exe</SourceImage>
+        <SourceImage condition="is">System</SourceImage>
+        <SourceImage condition="begin with">C:\Program Files\Windows Defender\</SourceImage>
+        <SourceImage condition="begin with">C:\ProgramData\Microsoft\Windows Defender\Platform\</SourceImage>
+      </ProcessAccess>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

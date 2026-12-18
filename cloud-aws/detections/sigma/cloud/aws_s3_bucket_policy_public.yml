@@ -73,7 +73,7 @@ detection:
      selection_pab_acl or selection_pab_ignore or selection_pab_policy or
      selection_pab_restrict) and not filter_failed
 falsepositives:
+  - Allow + Principal "*" constrained by aws:PrincipalOrgID, aws:SourceAccount, or aws:SourceVpc (internal-only exposure)
   - Intentionally public static website buckets
   - Break-glass access to a public dataset
-  - Allow + Principal "*" constrained by aws:PrincipalOrgID, aws:SourceAccount, or aws:SourceVpc (internal-only exposure)
 level: high

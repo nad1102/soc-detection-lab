@@ -1,14 +1,17 @@
 # SOCLAB Splunk SPL conversions (sigma-cli, target=splunk, --without-pipeline)
-# Generated 2026-12-09. Conversion-only; live Splunk execution was not possible because Docker daemon is not running.
+# Generated 2026-12-18. Conversion-only; live Splunk execution was not possible because Docker daemon is not running.
 # NOTE 1: Output is the direct `sigma convert --without-pipeline` translation; it was NOT run on a live Splunk instance (Docker daemon was off).
-# NOTE 2: R1-R4 are base event filters only: no threshold `stats`, no EQL 4624 sequence, no `new_terms` lookup. R1 and R3 therefore look identical at the base-rule layer.
+# NOTE 2: R1-R4 single-rule blocks are base event filters only (no EQL 4624 sequence for R3, no `new_terms` lookup for R4; R1 and R3 therefore look similar at the base-rule layer). Sigma 2.0 correlations (R1 event_count, R2 event_count, R1b value_count spray) are converted separately at the bottom.
 # NOTE 3: The S3 public-policy query starts with `* | rex ...` (pySigma Splunk backend default with no pipeline); scope `index=` and `sourcetype=aws:cloudtrail` before `rex` before running it live.
 
 # ===== R1-brute-force.yml =====
-EventID=4625 | table TargetUserName,IpAddress,LogonType
+EventID=4625 NOT TargetUserName="*$" | table TargetUserName,IpAddress,LogonType
 
 # ===== R2-powershell-4104.yml =====
-EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*IEX*", "*FromBase64String*", "*amsiInitFailed*")) | table Computer,ScriptBlockText
+EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*Net.WebClient*", "*IEX*", "*Invoke-Expression*", "*FromBase64String*", "*amsiInitFailed*")) | table Computer,ScriptBlockText
+
+# ===== R2a-powershell-cradle-amsi.yml =====
+EventID=4104 (((ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*DownloadData*", "*Net.WebClient*", "*Invoke-WebRequest*", "*Invoke-RestMethod*", "*Start-BitsTransfer*")) (ScriptBlockText IN ("*IEX*", "*Invoke-Expression*"))) OR ScriptBlockText IN ("*amsiInitFailed*", "*AmsiUtils*", "*AmsiScanBuffer*")) | table Computer,ScriptBlockText
 
 # ===== R3-fail-then-success.yml =====
 EventID=4625 | table TargetUserName,IpAddress,LogonType
@@ -17,25 +20,31 @@ EventID=4625 | table TargetUserName,IpAddress,LogonType
 ResultType=0 | table UserPrincipalName,Location.countryOrRegion,IPAddress,AppDisplayName
 
 # ===== R5-office-child-shell.yml =====
-(ParentImage IN ("*\\WINWORD.EXE", "*\\EXCEL.EXE")) (Image IN ("*\\cmd.exe", "*\\powershell.exe", "*\\rundll32.exe", "*\\mshta.exe", "*\\wscript.exe", "*\\regsvr32.exe", "*\\certutil.exe", "*\\bitsadmin.exe")) | table ParentImage,Image,CommandLine,User
+(ParentImage IN ("*\\WINWORD.EXE", "*\\EXCEL.EXE", "*\\OUTLOOK.EXE", "*\\POWERPNT.EXE", "*\\MSACCESS.EXE")) (Image IN ("*\\cmd.exe", "*\\powershell.exe", "*\\pwsh.exe", "*\\rundll32.exe", "*\\mshta.exe", "*\\wscript.exe", "*\\cscript.exe", "*\\regsvr32.exe", "*\\certutil.exe", "*\\bitsadmin.exe", "*\\wmic.exe", "*\\msbuild.exe", "*\\schtasks.exe")) | table ParentImage,Image,CommandLine,User
 
 # ===== R6-scheduled-task-creation.yml =====
-Image="*\\schtasks.exe" CommandLine="*/create*" (CommandLine IN ("*powershell*", "*cmd.exe*", "*mshta*", "*wscript*", "*appdata*", "*\\temp\\*", "*\\users\\public\\*")) | table Image,CommandLine,ParentImage,User
+Image="*\\schtasks.exe" (CommandLine IN ("*/create*", "*-create*")) (CommandLine IN ("*powershell*", "*cmd.exe*", "*mshta*", "*wscript*", "*appdata*", "*\\temp\\*", "*%temp%*", "*\\users\\public\\*", "*%public%*")) | table Image,CommandLine,ParentImage,User
+
+# ===== R6b-scheduled-task-created-4698.yml =====
+EventID=4698 (TaskContent IN ("*powershell*", "*cmd.exe*", "*mshta*", "*wscript*", "*cscript*", "*rundll32*", "*regsvr32*", "*\\AppData\\*", "*\\Temp\\*", "*%TEMP%*", "*\\Users\\Public\\*", "* -enc*")) | table TaskName,TaskContent,SubjectUserName
 
 # ===== R7-lsass-memory-access.yml =====
-TargetImage="*\\lsass.exe" (GrantedAccess IN ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff", "0x1038", "0x147a")) NOT (SourceImage IN ("*\\svchost.exe", "*\\csrss.exe", "*\\wininit.exe", "*\\lsass.exe", "*\\MsMpEng.exe", "*System")) | table TargetImage,SourceImage,GrantedAccess,User
+TargetImage="*\\lsass.exe" (GrantedAccess IN ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff", "0x1038", "0x147a")) NOT (SourceImage IN ("C:\\Windows\\System32\\svchost.exe", "C:\\Windows\\System32\\csrss.exe", "C:\\Windows\\System32\\wininit.exe", "C:\\Windows\\System32\\lsass.exe", "System") OR SourceImage IN ("C:\\Program Files\\Windows Defender\\*", "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*")) | table TargetImage,SourceImage,GrantedAccess,User
 
 # ===== aws_cloudtrail_event_selectors_modified.yml =====
-eventSource="cloudtrail.amazonaws.com" eventName="PutEventSelectors" (requestParameters.eventSelectors.IncludeManagementEvents=false OR requestParameters.eventSelectors.ReadWriteType="ReadOnly") NOT errorCode=* | table eventName,requestParameters.trailName,requestParameters.eventSelectors
+eventSource="cloudtrail.amazonaws.com" eventName="PutEventSelectors" (requestParameters.eventSelectors.IncludeManagementEvents=false OR requestParameters.eventSelectors.ReadWriteType="ReadOnly" OR requestParameters.eventSelectors.ExcludeManagementEventSources IN ("kms.amazonaws.com", "rdsdata.amazonaws.com") OR (requestParameters.advancedEventSelectors.fieldSelectors.field="readOnly" requestParameters.advancedEventSelectors.fieldSelectors.equals="true") OR (requestParameters.advancedEventSelectors.fieldSelectors.field="eventSource" requestParameters.advancedEventSelectors.fieldSelectors.notEquals=*)) NOT errorCode=* | table eventName,requestParameters.trailName,requestParameters.eventSelectors,requestParameters.advancedEventSelectors
 
 # ===== aws_cloudtrail_stopped_or_deleted.yml =====
 eventSource="cloudtrail.amazonaws.com" (eventName IN ("StopLogging", "DeleteTrail")) NOT errorCode=*
+
+# ===== aws_cloudtrail_trail_weakened.yml =====
+eventSource="cloudtrail.amazonaws.com" eventName="UpdateTrail" (requestParameters.isMultiRegionTrail=false OR requestParameters.includeGlobalServiceEvents=false OR requestParameters.enableLogFileValidation=false OR requestParameters.s3BucketName=* OR requestParameters.kmsKeyId="") NOT errorCode=* | table eventName,requestParameters.name,requestParameters.isMultiRegionTrail,requestParameters.includeGlobalServiceEvents,requestParameters.enableLogFileValidation,requestParameters.s3BucketName,requestParameters.kmsKeyId
 
 # ===== aws_cloudtrail_updated.yml =====
 eventSource="cloudtrail.amazonaws.com" eventName="UpdateTrail" NOT errorCode=*
 
 # ===== aws_console_login_no_mfa.yml =====
-eventSource="signin.amazonaws.com" eventName="ConsoleLogin" responseElements.ConsoleLogin="Success" additionalEventData.MFAUsed="No"
+eventSource="signin.amazonaws.com" eventName="ConsoleLogin" responseElements.ConsoleLogin="Success" additionalEventData.MFAUsed="No" NOT (userIdentity.type IN ("AssumedRole", "FederatedUser", "SAMLUser", "WebIdentityUser"))
 
 # ===== aws_iam_access_key_created.yml =====
 eventSource="iam.amazonaws.com" eventName="CreateAccessKey" NOT errorCode=*
@@ -44,9 +53,16 @@ eventSource="iam.amazonaws.com" eventName="CreateAccessKey" NOT errorCode=*
 eventSource="iam.amazonaws.com" (eventName IN ("AttachUserPolicy", "AttachRolePolicy", "AttachGroupPolicy")) requestParameters.policyArn="*:policy/AdministratorAccess" NOT errorCode=*
 
 # ===== aws_iam_inline_admin_policy.yml =====
-eventSource="iam.amazonaws.com" (eventName IN ("PutUserPolicy", "PutRolePolicy", "PutGroupPolicy", "CreatePolicyVersion")) requestParameters.policyDocument="*\"Allow\"*" NOT errorCode=*
-| regex requestParameters.policyDocument="\"Action\"\\s*:\\s*(\"(\\*|iam:\\*)\"|\\[[^\\]]*\"(\\*|iam:\\*)\"[^\\]]*\\])"
+eventSource="iam.amazonaws.com"
+| rex field=requestParameters.policyDocument "(?<policyDocumentMatch>\"Action\"\\s*:\\s*(\"(\\*|\\*:\\*|iam:\\*)\"|\\[[^\\]]*\"(\\*|\\*:\\*|iam:\\*)\"[^\\]]*\\]))"
+| eval policyDocumentCondition=if(isnotnull(policyDocumentMatch), "true", "false")
+| rex field=requestParameters.policyDocument "(?<policyDocumentMatch2>\"NotAction\"\\s*:)"
+| eval policyDocumentCondition2=if(isnotnull(policyDocumentMatch2), "true", "false")
+| search (eventName IN ("PutUserPolicy", "PutRolePolicy", "PutGroupPolicy", "CreatePolicy", "CreatePolicyVersion")) requestParameters.policyDocument="*\"Allow\"*" (policyDocumentCondition="true" OR policyDocumentCondition2="true") NOT errorCode=*
 | regex requestParameters.policyDocument="\"Resource\"\\s*:\\s*(\"\\*\"|\\[[^\\]]*\"\\*\"[^\\]]*\\])" | table eventName,requestParameters.userName,requestParameters.roleName,requestParameters.groupName,requestParameters.policyName
+
+# ===== aws_root_account_activity.yml =====
+userIdentity.type="Root" NOT eventType="AwsServiceEvent" | table eventSource,eventName,awsRegion,sourceIPAddress,eventType
 
 # ===== aws_s3_bucket_policy_public.yml =====
 *
@@ -58,3 +74,20 @@ eventSource="iam.amazonaws.com" (eventName IN ("PutUserPolicy", "PutRolePolicy",
 | eval bucketPolicyCondition=if(isnotnull(bucketPolicyMatch), "true", "false")
 | search ((eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" PrincipalCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" AWSCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy="*\"Allow\"*" bucketPolicyCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" ("requestParameters.x-amz-acl" IN ("public-read", "public-read-write", "authenticated-read"))) OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" (requestParameters.AccessControlPolicy.AccessControlList.Grant.Grantee.URI IN ("*AllUsers*", "*AuthenticatedUsers*"))) OR (eventSource="s3.amazonaws.com" eventName="DeletePublicAccessBlock") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.IgnorePublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicPolicy=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.RestrictPublicBuckets=false)) NOT errorCode=*
 
+# ===== correlation: R1 - 5 failed logons per user in 10 minutes =====
+EventID=4625 NOT TargetUserName="*$"
+| bin _time span=10m
+| stats count as event_count values(IpAddress) as IpAddress values(LogonType) as LogonType by _time TargetUserName
+| search event_count >= 5
+
+# ===== correlation: R2 - 3 PowerShell keyword blocks per host in 5 minutes =====
+EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*Net.WebClient*", "*IEX*", "*Invoke-Expression*", "*FromBase64String*", "*amsiInitFailed*"))
+| bin _time span=5m
+| stats count as event_count values(ScriptBlockText) as ScriptBlockText by _time Computer
+| search event_count >= 3
+
+# ===== correlation: R1b - Password spray (5 distinct users per IP in 10 minutes) =====
+EventID=4625 NOT TargetUserName="*$"
+| bin _time span=10m
+| stats dc(TargetUserName) as value_count values(TargetUserName) as TargetUserName values(LogonType) as LogonType by _time IpAddress
+| search value_count >= 5

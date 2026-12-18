@@ -1,0 +1,5 @@
+{"EventID":4625,"TargetUserName":"alice","IpAddress":"10.0.0.50","LogonType":"3","@timestamp":"2026-12-18T00:00:00Z"}
+{"EventID":4625,"TargetUserName":"bob","IpAddress":"10.0.0.50","LogonType":"3","@timestamp":"2026-12-18T00:01:00Z"}
+{"EventID":4625,"TargetUserName":"carol","IpAddress":"10.0.0.50","LogonType":"3","@timestamp":"2026-12-18T00:02:00Z"}
+{"EventID":4625,"TargetUserName":"dave","IpAddress":"10.0.0.50","LogonType":"3","@timestamp":"2026-12-18T00:03:00Z"}
+{"EventID":4625,"TargetUserName":"erin","IpAddress":"10.0.0.50","LogonType":"3","@timestamp":"2026-12-18T00:04:00Z"}

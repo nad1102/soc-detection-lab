@@ -1,0 +1,3 @@
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"Invoke-WebRequest -Uri https://example.test/f.zip -OutFile C:\\lab\\f.zip","@timestamp":"2026-12-18T00:00:00Z"}
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"Get-Help Invoke-Expression","@timestamp":"2026-12-18T00:01:00Z"}
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"[Convert]::FromBase64String($cert)","@timestamp":"2026-12-18T00:02:00Z"}

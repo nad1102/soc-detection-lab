@@ -2,14 +2,17 @@ title: AWS CloudTrail event selectors weakened
 id: 7174d4fc-cf46-4d58-9945-9cd33b9a8a1f
 status: experimental
 description: >-
-  PutEventSelectors disables management events or restricts the trail to
-  read-only events. This reduces CloudTrail detection coverage. PutInsightSelectors
-  with an empty insightSelectors array is not covered because Sigma cannot
-  reliably express an empty array; see coverage.md.
+  PutEventSelectors disables management events, restricts the trail to
+  read-only events, or excludes management event sources (via basic
+  eventSelectors or advancedEventSelectors). Note: advancedEventSelectors
+  clauses can cross-match across fieldSelectors array objects; omitting a
+  Management selector altogether (= absence) cannot be expressed reliably in
+  Sigma and remains a documented gap alongside empty PutInsightSelectors.
 references:
   - https://attack.mitre.org/techniques/T1685/002/
 author: SOC lab
 date: 2026-12-09
+modified: 2026-12-18
 tags:
   - attack.defense-impairment
   - attack.t1685.002
@@ -24,15 +27,27 @@ detection:
     requestParameters.eventSelectors.IncludeManagementEvents: false
   selection_read_only:
     requestParameters.eventSelectors.ReadWriteType: ReadOnly
+  selection_basic_exclude_sources:
+    requestParameters.eventSelectors.ExcludeManagementEventSources:
+      - kms.amazonaws.com
+      - rdsdata.amazonaws.com
+  selection_adv_readonly:
+    requestParameters.advancedEventSelectors.fieldSelectors.field: readOnly
+    requestParameters.advancedEventSelectors.fieldSelectors.equals: 'true'
+  selection_adv_exclude_source:
+    requestParameters.advancedEventSelectors.fieldSelectors.field: eventSource
+    requestParameters.advancedEventSelectors.fieldSelectors.notEquals|exists: true
   filter_failed:
     errorCode|exists: true
   condition: >-
-    selection and (selection_no_management or selection_read_only) and not
-    filter_failed
+    selection and (selection_no_management or selection_read_only or
+    selection_basic_exclude_sources or selection_adv_readonly or
+    selection_adv_exclude_source) and not filter_failed
 fields:
   - eventName
   - requestParameters.trailName
   - requestParameters.eventSelectors
+  - requestParameters.advancedEventSelectors
 falsepositives:
   - Approved trail redesign that intentionally narrows a non-production trail
   - Temporary troubleshooting with a documented change ticket

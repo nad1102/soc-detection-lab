@@ -9,12 +9,15 @@ references:
   - https://attack.mitre.org/techniques/T1003/001/
 author: SOC lab
 date: 2026-12-09
+modified: 2026-12-18
 logsource:
   product: windows
   category: process_access
 detection:
   selection:
     TargetImage|endswith: '\lsass.exe'
+    # Note: exact-mask matching is brittle across tools; SigmaHQ
+    # proc_access_win_lsass_memdump uses PROCESS_VM_READ (0x10) bit patterns.
     GrantedAccess:
       - '0x1010'
       - '0x1410'
@@ -24,14 +27,17 @@ detection:
       - '0x1038'
       - '0x147a'
   filter_legit:
-    SourceImage|endswith:
-      - '\svchost.exe'
-      - '\csrss.exe'
-      - '\wininit.exe'
-      - '\lsass.exe'
-      - '\MsMpEng.exe'
+    SourceImage:
+      - 'C:\Windows\System32\svchost.exe'
+      - 'C:\Windows\System32\csrss.exe'
+      - 'C:\Windows\System32\wininit.exe'
+      - 'C:\Windows\System32\lsass.exe'
       - 'System'
-  condition: selection and not filter_legit
+  filter_defender:
+    SourceImage|startswith:
+      - 'C:\Program Files\Windows Defender\'
+      - 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+  condition: selection and not 1 of filter_*
 fields:
   - TargetImage
   - SourceImage

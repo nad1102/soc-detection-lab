@@ -1,12 +1,16 @@
 title: SOCLAB R5 - Office parent spawning shell/LOLBin
 id: 5c1f0a72-9d34-4b7e-8a61-2f0c3d9b7e14
 status: experimental
-description: WINWORD or EXCEL spawning cmd, powershell, rundll32, mshta, wscript, regsvr32, certutil or bitsadmin.
+description: >-
+  Office parent (WINWORD, EXCEL, OUTLOOK, POWERPNT, MSACCESS) spawning a shell
+  or LOLBin. Note: macros executing payloads via WMI spawn under WmiPrvSE.exe
+  rather than the Office process and are not covered by this parent-child check.
 references:
   - https://attack.mitre.org/techniques/T1204/002/
   - https://attack.mitre.org/techniques/T1218/
 author: SOC lab
 date: 2026-12-05
+modified: 2026-12-18
 logsource:
   product: windows
   category: process_creation
@@ -15,16 +19,24 @@ detection:
     ParentImage|endswith:
       - '\WINWORD.EXE'
       - '\EXCEL.EXE'
+      - '\OUTLOOK.EXE'
+      - '\POWERPNT.EXE'
+      - '\MSACCESS.EXE'
   child:
     Image|endswith:
       - '\cmd.exe'
       - '\powershell.exe'
+      - '\pwsh.exe'
       - '\rundll32.exe'
       - '\mshta.exe'
       - '\wscript.exe'
+      - '\cscript.exe'
       - '\regsvr32.exe'
       - '\certutil.exe'
       - '\bitsadmin.exe'
+      - '\wmic.exe'
+      - '\msbuild.exe'
+      - '\schtasks.exe'
   condition: parent and child
 fields:
   - ParentImage
@@ -33,6 +45,7 @@ fields:
   - User
 falsepositives:
   - Legitimate Office add-ins that launch signed helpers
+  - Macros invoking WMI change the parent to WmiPrvSE.exe (uncovered gap)
 level: high
 tags:
   - attack.execution

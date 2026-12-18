@@ -1,0 +1,41 @@
+title: AWS CloudTrail trail security settings weakened
+id: 97cfa77b-cb7a-4730-bf27-99d1b8a0a37b
+status: experimental
+description: >-
+  UpdateTrail disables multi-region logging, global service events, or log file
+  validation, changes the destination S3 bucket, or clears the KMS key.
+references:
+  - https://attack.mitre.org/techniques/T1685/002/
+author: SOC lab
+date: 2026-12-18
+tags:
+  - attack.defense-impairment
+  - attack.t1685.002
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName: UpdateTrail
+  selection_weakened:
+    - requestParameters.isMultiRegionTrail: false
+    - requestParameters.includeGlobalServiceEvents: false
+    - requestParameters.enableLogFileValidation: false
+    - requestParameters.s3BucketName|exists: true
+    - requestParameters.kmsKeyId: ''
+  filter_failed:
+    errorCode|exists: true
+  condition: selection and selection_weakened and not filter_failed
+fields:
+  - eventName
+  - requestParameters.name
+  - requestParameters.isMultiRegionTrail
+  - requestParameters.includeGlobalServiceEvents
+  - requestParameters.enableLogFileValidation
+  - requestParameters.s3BucketName
+  - requestParameters.kmsKeyId
+falsepositives:
+  - Approved trail migration to a new centralized log archive bucket
+  - Documented decommissioning of regional coverage
+level: high

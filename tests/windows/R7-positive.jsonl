@@ -1,2 +1,3 @@
 {"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\Tools\\procdump64.exe","GrantedAccess":"0x1010","User":"CORP\\alice","@timestamp":"2026-12-09T00:10:00Z"}
 {"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","GrantedAccess":"0x1410","User":"CORP\\bob","@timestamp":"2026-12-09T00:11:00Z"}
+{"EventID":10,"Computer":"WIN01","TargetImage":"C:\\Windows\\System32\\lsass.exe","SourceImage":"C:\\Users\\Public\\svchost.exe","GrantedAccess":"0x1010","User":"CORP\\eve","@timestamp":"2026-12-09T00:11:30Z"}

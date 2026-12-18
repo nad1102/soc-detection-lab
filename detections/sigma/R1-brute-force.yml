@@ -16,7 +16,9 @@ logsource:
 detection:
   selection:
     EventID: 4625
-  condition: selection
+  filter_machine:
+    TargetUserName|endswith: '$'
+  condition: selection and not filter_machine
 fields:
   - TargetUserName
   - IpAddress

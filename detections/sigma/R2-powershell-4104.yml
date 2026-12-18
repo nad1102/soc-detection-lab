@@ -4,13 +4,16 @@ name: soclab_r2_ps_keyword
 status: experimental
 description: >-
   Base Sigma rule for PowerShell 4104 script blocks containing download or
-  obfuscation keywords. The 3-per-host / 5-minute threshold is expressed as a
-  Sigma 2.0 event_count correlation in `correlations.yml` and as an Elastic
-  threshold rule in `rules/R2.ndjson`.
+  obfuscation keywords (weak-signal burst rule; single high-confidence
+  cradle/AMSI events are handled by R2a in `R2a-powershell-cradle-amsi.yml`).
+  The 3-per-host / 5-minute threshold is expressed as a Sigma 2.0 event_count
+  correlation in `correlations.yml` and as an Elastic threshold rule in
+  `rules/R2.ndjson`.
 references:
   - https://attack.mitre.org/techniques/T1059/001/
 author: SOC lab
 date: 2026-12-05
+modified: 2026-12-18
 logsource:
   product: windows
   service: powershell
@@ -19,7 +22,10 @@ detection:
     EventID: 4104
     ScriptBlockText|contains:
       - DownloadString
+      - DownloadFile
+      - Net.WebClient
       - IEX
+      - Invoke-Expression
       - FromBase64String
       - amsiInitFailed
   condition: selection
