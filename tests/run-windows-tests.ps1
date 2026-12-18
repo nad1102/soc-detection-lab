@@ -226,7 +226,7 @@ $r7p = Invoke-SigmaMatch -Rule (Join-Path $rules "R7-lsass-memory-access.yml") `
   -Fixture (Join-Path $fixtures "R7-positive.jsonl") -Product windows -Category process_access
 $r7n = Invoke-SigmaMatch -Rule (Join-Path $rules "R7-lsass-memory-access.yml") `
   -Fixture (Join-Path $fixtures "R7-negative.jsonl") -Product windows -Category process_access
-Add-Result "R7 Sigma positive" ($r7p.Valid -and $r7p.Count -eq 3) "procdump/powershell/masqueraded svchost -> lsass must match (matches=$($r7p.Count))"
+Add-Result "R7 Sigma positive" ($r7p.Valid -and $r7p.Count -eq 4) "procdump/powershell/masqueraded svchost + real lab EID 10 -> lsass must match (matches=$($r7p.Count))"
 Add-Result "R7 Sigma negative" ($r7n.Valid -and $r7n.Count -eq 0) "Defender paths and 0x1000 must not match"
 
 # Deployed NDJSON == detections/elastic/rules.eql check for EQL rules R5, R6, R6b, R7.

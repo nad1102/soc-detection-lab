@@ -115,16 +115,20 @@ $cases = @(
   @{ rule = "aws_cloudtrail_trail_weakened.yml"; events = "update-trail-failed.json"; expect = $false; note = "failed UpdateTrail negative" },
   @{ rule = "aws_cloudtrail_trail_weakened.yml"; events = "update-trail-sns-only.json"; expect = $false; note = "UpdateTrail snsTopicName-only negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "attach-user-policy.json"; expect = $true; note = "root activity real" },
+  @{ rule = "aws_root_account_activity.yml"; events = "root-console-login-real.json"; expect = $true; note = "root ConsoleLogin real (us-west-2)" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-console-login.json"; expect = $true; note = "root ConsoleLogin synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-create-access-key.json"; expect = $true; note = "root CreateAccessKey synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-aws-service-event.json"; expect = $false; note = "root AwsServiceEvent negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "attach-group-policy.json"; expect = $false; note = "IAMUser AttachGroupPolicy negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "put-user-policy-read-only.json"; expect = $false; note = "IAMUser PutUserPolicy negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },
+  @{ rule = "aws_console_login_no_mfa.yml"; events = "root-console-login-real.json"; expect = $false; note = "root ConsoleLogin MFA=Yes real negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-no-mfa.json"; expect = $true; note = "no MFA synthetic" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-mfa.json"; expect = $false; note = "MFA negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-failed.json"; expect = $false; note = "failed login negative" },
-  @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-sso-assumedrole.json"; expect = $false; note = "federated AssumedRole SSO negative" }
+  @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-sso-assumedrole.json"; expect = $false; note = "federated AssumedRole SSO negative" },
+  @{ rule = "aws_iam_inline_admin_policy.yml"; events = "put-user-policy-inline-admin-real.json"; expect = $true; note = "PutUserPolicy inline admin real" },
+  @{ rule = "aws_cloudtrail_event_selectors_modified.yml"; events = "put-event-selectors-readonly-real.json"; expect = $true; note = "PutEventSelectors ReadOnly real" }
 )
 
 $luceneQueries = @{}

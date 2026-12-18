@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — live Sysmon EID 10 & 10/10 real AWS CloudTrail telemetry
+
+- **R7 live Sysmon EID 10 (`vm-soclab-win01`, `tests/windows/R7-positive.jsonl`, `lab/sysmon/README.md`)**: snapshotted `vm-soclab-win01` (`snap-pre-eid10`), applied `sysmon-lsass-processaccess.xml` to `C:\lab\sysmonconfig-with-eid10.xml`, generated benign built-in Windows handle diagnostics, verified **4/6** live Winlogbeat/Elastic `_eql/search` hits on `winlogbeat-8.17.0-2026.12.18`, and added the real `tasklist.exe` (`GrantedAccess: 0x1fffff`) event to `R7-positive.jsonl` (`38/38` Windows, `30/30` ELK Windows, `17/17` Kibana preview).
+- **All 10 AWS CloudTrail rules backed by real AWS telemetry (`73/73` Sigma & ELK)**: captured redacted real events for Root `ConsoleLogin` (`us-west-2`, `MFAUsed: Yes`), `PutUserPolicy` inline admin (`us-east-1`), and `PutEventSelectors` ReadOnly (`ap-southeast-2`); discovered real CloudTrail `PutEventSelectors` emits camelCase (`readWriteType`, `includeManagementEvents`, `excludeManagementEventSources`) vs PascalCase in synthetic fixtures, updated `aws_cloudtrail_event_selectors_modified.yml` and `detections/splunk/queries.spl` to match both, and upgraded ATT&CK Navigator techniques `T1003.001` and `T1098` to green (`#1b5e20`).
+
 ## 2026-12-18 — review fixes
 
 - **R2 / R2a split (`R2a-powershell-cradle-amsi.yml`, `rules/R2a.ndjson`)**: closed the single-event false negative where 1-block download cradles fell below R2's 3-per-host/5m burst threshold; added `Invoke-Expression`, `DownloadFile`, `Net.WebClient`, `Invoke-WebRequest`, `Invoke-RestMethod`, `Start-BitsTransfer`, and AMSI tampering coverage; moved `from` to `now-7m`.

@@ -1,24 +1,22 @@
-# Sysmon Event ID 10 (LSASS ProcessAccess) — Lab Telemetry Gap & Fix
+# Sysmon Event ID 10 (LSASS ProcessAccess) — Lab Telemetry Fix & Capture
 
-## Why R7 had only synthetic fixtures
+## Background
 
-The Windows lab endpoint (`vm-soclab-win01`) uses the default **SwiftOnSecurity** Sysmon configuration, which intentionally does **not** log Event ID 10 (`ProcessAccess`) against `lsass.exe` due to high event volume. As a result, R7 (`R7-lsass-memory-access.yml`) could never fire on live lab telemetry.
+The Windows lab endpoint (`vm-soclab-win01`) originally used the default **SwiftOnSecurity** Sysmon configuration (`C:\lab\sysmonconfig-export.xml`), which leaves `<ProcessAccess onmatch="include">` empty to avoid high event volume. As a result, Sysmon Event ID 10 against `lsass.exe` was absent (`0` events) until the targeted `<ProcessAccess>` rules were merged.
 
-## User-only steps to capture real LSASS EID 10 evidence
+## Live lab capture completed (2026-12-18)
 
-Do **not** modify a running baseline without snapshotting first:
-
-1. Take a Hyper-V checkpoint of `vm-soclab-win01` (e.g. `snap-pre-eid10`).
-2. Merge the `<ProcessAccess>` include/exclude `<RuleGroup>` blocks from `sysmon-lsass-processaccess.xml` into your active Sysmon config XML inside `<EventFiltering>`.
-3. Apply the updated config in an elevated prompt:
+1. Created Hyper-V checkpoint `snap-pre-eid10` on `vm-soclab-win01` before altering Sysmon configuration.
+2. Merged the two `<RuleGroup>` blocks from `sysmon-lsass-processaccess.xml` (`SOCLAB_LSASS_Access` `onmatch="include"` for `C:\Windows\system32\lsass.exe` and `SOCLAB_LSASS_Exclusions` `onmatch="exclude"` for verified full-path system binaries and Windows Defender directories) into `C:\lab\sysmonconfig-with-eid10.xml` (keeping `C:\lab\sysmonconfig-export.xml` untouched as backup).
+3. Applied the config cleanly with Sysmon v15.22:
    ```powershell
-   Sysmon64.exe -c C:\path\to\sysmonconfig-with-lsass.xml
+   C:\Windows\Sysmon64.exe -c C:\lab\sysmonconfig-with-eid10.xml
    ```
-4. Inside `C:\lab` (or a temporary Defender-excluded folder inside the snapshot), run a controlled dump test:
+4. Generated benign built-in Windows diagnostic handle-open telemetry (no third-party dump utilities):
    ```powershell
-   procdump64.exe -accepteula -ma lsass.exe C:\lab\lsass.dmp
-   # or:
-   rundll32.exe C:\Windows\System32\comsvcs.dll, MiniDump <LSASS_PID> C:\lab\lsass.dmp full
+   (Get-Process -Name lsass).Modules | Select-Object -First 1 ModuleName | Out-Null
+   $p = Get-Process -Name lsass; $null = $p.Handle
+   tasklist.exe /m /fi "imagename eq lsass.exe" | Out-Null
    ```
-5. Export the resulting Sysmon Event ID 10 record from `Microsoft-Windows-Sysmon/Operational` (or Winlogbeat in Elastic), redact host/user identifiers if needed, and replace `tests/windows/R7-positive.jsonl` (keeping the masquerade test case).
-6. Delete `C:\lab\lsass.dmp` or revert the snapshot after capture.
+5. Verified **6** Sysmon Event ID 10 records in `Microsoft-Windows-Sysmon/Operational`, shipped by Winlogbeat to `winlogbeat-8.17.0-2026.12.18` on Elastic (`http://192.168.12.3:9200`), and confirmed **4/6** live `_eql/search` hits using the exact `rules/R7.ndjson` EQL query (`powershell.exe` `0x1410`, `wmiprvse.exe` `0x1410`, `tasklist.exe` `0x1410`, `tasklist.exe` `0x1fffff`), while lower-privilege handles (`0x1000`, `0x1f3fff`) did not alert.
+6. Exported the real `tasklist.exe` (`GrantedAccess: 0x1fffff`) event to `tests/windows/R7-positive.jsonl` alongside the synthetic masquerade test case (`C:\Users\Public\svchost.exe`).

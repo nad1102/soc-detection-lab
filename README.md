@@ -12,12 +12,12 @@ soc-detection-lab/
 │  ├─ kql/queries.kql · elastic/rules.eql · mapping.md
 │  ├─ splunk/queries.spl · attack-navigator-layer.json
 ├─ rules/R1..R7.ndjson (incl. R1b, R2a, R6b)
-├─ lab/sysmon/ (LSASS EID 10 config snippet + capture instructions)
+├─ lab/sysmon/ (LSASS EID 10 config snippet + live capture notes)
 ├─ screenshots/scenario-1..5/ (s3/s4 partial)
 ├─ reports/report-3.md · report-template.md · case-study-windows-01.md
 ├─ tests/windows/ · tests/run-windows-tests.ps1
 ├─ tests/elastic/ · tests/elastic/run-elastic-tests.ps1 · run-rule-preview-tests.ps1
-└─ cloud-aws/ (10 Sigma rules, 69 tests, scripts, terraform, evidence, case study)
+└─ cloud-aws/ (10 Sigma rules, 73 tests, scripts, terraform, evidence, case study)
 ```
 
 Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
@@ -117,11 +117,11 @@ Import: open <https://mitre-attack.github.io/attack-navigator/>, choose
 | T1204.002 Malicious File | Execution | R5 | Public EVTX + extended uppercase fixtures + preview |
 | T1218 System Binary Proxy Execution | Stealth | R5 | Public EVTX + extended fixtures, no live Office install |
 | T1053.005 Scheduled Task | Persistence | R6, R6b | R6b validated on 25 real lab 4698 events; R6 fixture-based |
-| T1003.001 LSASS Memory | Credential Access | R7 | Synthetic Sysmon EID 10 + full-path masquerade tests |
+| T1003.001 LSASS Memory | Credential Access | R7 | Real Sysmon EID 10 (`vm-soclab-win01` -> Elastic) + masquerade tests |
 | T1098.001 Additional Cloud Credentials | Persistence | AWS CreateAccessKey | Real AWS event + tests |
 | T1098.003 Additional Cloud Roles | Persistence / PrivEsc | AWS Attach*Policy | Real AWS event + tests |
-| T1098 Account Manipulation | Persistence / PrivEsc | AWS inline/custom admin policy | Synthetic fixtures + Sigma tests |
-| T1685.002 Disable or Modify Cloud Log | Defense Impairment | AWS StopLogging/trail_weakened/Updated/selectors | Real StopLogging & UpdateTrail + synthetic selector tests |
+| T1098 Account Manipulation | Persistence / PrivEsc | AWS inline/custom admin policy | Real `PutUserPolicy` (`us-east-1`) + 13 Sigma/ELK tests |
+| T1685.002 Disable or Modify Cloud Log | Defense Impairment | AWS StopLogging/trail_weakened/Updated/selectors | Real StopLogging, UpdateTrail & PutEventSelectors + tests |
 | T1530 Data from Cloud Storage | Collection | AWS S3 public policy/ACL | Real-event fixture + exact Sigma→ELK query |
 
 Dark green in the layer = lab/real telemetry + automated tests; amber =
@@ -157,7 +157,7 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 # Windows rules: JSON logic, sliding windows, Sigma match, NDJSON==EQL check (38 cases)
 powershell -File tests\run-windows-tests.ps1
 
-# Cloud rules: 10 CloudTrail rules, 69 positive/negative cases (Sigma + ELK)
+# Cloud rules: 10 CloudTrail rules, 73 positive/negative cases (Sigma + ELK)
 powershell -File cloud-aws\tests\run-tests.ps1
 powershell -File cloud-aws\tests\run-elastic-cloud-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 
@@ -175,7 +175,7 @@ LSASS masquerade/Defender exclusions, and EQL-to-NDJSON equality (38/38 cases).
 The live ELK suite executes the same queries/EQL against Elastic (30/30 cases),
 while `run-rule-preview-tests.ps1` validates the actual `rules/*.ndjson` payloads
 against Kibana's detection engine with production `winlogbeat-8.17.0` mappings
-(17/17 cases). The cloud suite covers ten CloudTrail rules (69/69 cases). GitHub
+(17/17 cases). The cloud suite covers ten CloudTrail rules (73/73 cases). GitHub
 Actions validates both Sigma directories and runs the JSON suites on every push
 and pull request.
 
@@ -205,9 +205,12 @@ and pull request.
 - R6 `schtasks` uses lab-style fixtures, while **R6b (Security 4698)** was
   validated on 25 real lab events (5/25 hits, 0/20 OS tasks); URL-in-arguments
   is omitted from R6b due to Task XML `xmlns`.
-- **R7 uses synthetic Sysmon EventID 10 fixtures** because SwiftOnSecurity omits
-  LSASS `ProcessAccess` by default (mergeable fix in `lab/sysmon/`).
-- All 10 cloud rules (69/69 cases) are validated on ELK temp indices via
+- **R7 uses real Sysmon EventID 10 telemetry** captured from `vm-soclab-win01`
+  after merging `lab/sysmon/sysmon-lsass-processaccess.xml` (benign built-in
+  handle diagnostics -> 4/6 live Winlogbeat/Elastic EQL hits) alongside
+  synthetic masquerade and Defender exclusion fixtures.
+- All 10 cloud rules (73/73 cases, all 10 validated with real AWS events/fixtures)
+  are validated on ELK temp indices via
   `cloud-aws/tests/run-elastic-cloud-tests.ps1` (exact `sigma convert -t lucene --without-pipeline`
   queries, test mapping mirroring `05-ingest-elk.ps1` with `policyArn: keyword`).
   Omitting a Management selector in `advancedEventSelectors` and empty
@@ -220,7 +223,7 @@ and pull request.
 
 ## Cloud lab
 
-AWS CloudTrail detection lab: `cloud-aws/README.md` (10 rules, 69 tests, evidence).
+AWS CloudTrail detection lab: `cloud-aws/README.md` (10 rules, 73 tests, evidence).
 
 ## Case studies
 

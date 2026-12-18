@@ -5,16 +5,16 @@ ATT&CK IDs follow the current MITRE taxonomy used by sigma-cli 4.1.2
 
 | Technique | Tactic | Rule | Log source | Local test | ELK query | Gap |
 |---|---|---|---|---|---|---|
-| T1078.004 | Initial Access / Stealth | `aws_console_login_no_mfa.yml` | CloudTrail ConsoleLogin | **PASS real + us-east-1 fixture + SSO neg** | **PASS temp ELK** (5/5) + 1 real | Federated roles excluded; rule is region-agnostic |
-| T1078.004 | Privilege Escalation | `aws_root_account_activity.yml` | CloudTrail `userIdentity.type: Root` | **PASS real (`attach-user-policy.json`) + synthetic pos + `AwsServiceEvent`/IAMUser neg** | **PASS temp ELK** (6/6) | Lab admin actions were executed as Root (`mfaAuthenticated: false`) |
+| T1078.004 | Initial Access / Stealth | `aws_console_login_no_mfa.yml` | CloudTrail ConsoleLogin | **PASS real no-MFA + real Root MFA (`us-west-2`) neg + us-east-1 fixture + SSO neg** | **PASS temp ELK** (6/6) + 1 real | Federated roles excluded; Root ConsoleLogin emitted in signin region (`us-west-2`) |
+| T1078.004 | Privilege Escalation | `aws_root_account_activity.yml` | CloudTrail `userIdentity.type: Root` | **PASS real (`attach-user-policy.json`, `root-console-login-real.json`) + synthetic pos + neg** | **PASS temp ELK** (7/7) | Older `attach-user-policy` had `mfaAuthenticated: false`; recent `ConsoleLogin` (`us-west-2`) has `MFAUsed: Yes` |
 | T1098.001 | Persistence | `aws_iam_access_key_created.yml` | CloudTrail CreateAccessKey | **PASS real** (+ neg) | **PASS temp ELK** (3/3) + 3 real | Event only in `us-east-1` lookup |
 | T1098.003 | Persistence / Privilege Escalation | `aws_iam_admin_policy_attached.yml` | CloudTrail Attach*Policy | **PASS real** (+ neg) | **PASS temp ELK** (4/4; `policyArn` keyword) + 1 real (`.keyword`) | Legacy `cloudtrail-aws-main` maps `policyArn` as `text` (`0` without `.keyword`, `1` with `.keyword`); `05` now maps `keyword` |
 | T1685.002 | Defense Impairment | `aws_cloudtrail_stopped_or_deleted.yml` | CloudTrail StopLogging / DeleteTrail | **PASS real** (+ neg) | **PASS temp ELK** (4/4) + 1 real | UpdateTrail handled by separate rules |
 | T1685.002 | Defense Impairment | `aws_cloudtrail_trail_weakened.yml` | CloudTrail UpdateTrail (security settings) | **PASS real (`update-trail-real.json`) + synthetic + `snsTopicName`-only neg** | **PASS temp ELK** (4/4) | Real event sets `isMultiRegionTrail: false` |
 | T1685.002 | Defense Impairment | `aws_cloudtrail_updated.yml` | CloudTrail UpdateTrail (generic, `level: low`) | **PASS real** (+ neg) | **PASS temp ELK** (4/4) + local real | Downgraded to `low`; high-fidelity rule is `trail_weakened` |
 | T1530 | Collection | `aws_s3_bucket_policy_public.yml` | CloudTrail PutBucketPolicy / PutBucketAcl / PublicAccessBlock | **PASS real fixture** (+ neg) | **PASS temp ELK** (20/20) + v2 (11; neg 0) | `bucketPolicy` flattened; raw string normalized by `05` |
-| T1098 | Persistence / Privilege Escalation | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicy / CreatePolicyVersion | **PASS synthetic** (7 pos / 5 neg) | **PASS temp ELK** (12/12) | `policyDocument` must be keyword for regex; key order is not fixed |
-| T1685.002 | Defense Impairment | `aws_cloudtrail_event_selectors_modified.yml` | CloudTrail PutEventSelectors (basic + `advancedEventSelectors`) | **PASS synthetic** (5 pos / 3 neg) | **PASS temp ELK** (8/8) | Omitted Management selector (= absence) and empty `PutInsightSelectors` out of scope |
+| T1098 | Persistence / Privilege Escalation | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicy / CreatePolicyVersion | **PASS real `PutUserPolicy` (`us-east-1`)** + synthetic (8 pos / 5 neg) | **PASS temp ELK** (13/13) | `policyDocument` must be keyword for regex; key order is not fixed |
+| T1685.002 | Defense Impairment | `aws_cloudtrail_event_selectors_modified.yml` | CloudTrail PutEventSelectors (basic + `advancedEventSelectors`) | **PASS real `PutEventSelectors` (`ap-southeast-2` camelCase)** + synthetic PascalCase (6 pos / 3 neg) | **PASS temp ELK** (9/9) | Real CloudTrail logs camelCase (`readWriteType`/`includeManagementEvents`); rule supports both cases; omitted selector/empty `PutInsightSelectors` out of scope |
 
 ## S3 rule coverage detail
 
@@ -49,16 +49,10 @@ splitting checks so `Action`/`Resource` may come before `Effect`. Mixed policies
 with a non-Allow `"Allow"` string in one statement and admin permissions in
 another can cross-match; triage before suppressing.
 
-Tested: **7 rules validated with real AWS events** (`ConsoleLogin` no-MFA,
-`Root` activity via real `attach-user-policy.json`, `CreateAccessKey`,
-`AttachUserPolicy` AdministratorAccess, `StopLogging`, `UpdateTrail` generic, and
-`aws_cloudtrail_trail_weakened` via real `update-trail-real.json`), **1 rule**
-with a real fixture plus an ELK v2 converted query (S3 public policy), and
-**2 rules** with synthetic fixtures (IAM inline/custom admin, CloudTrail event
-selectors). All ten rules have positive and negative tests; the Sigma suite has
-**69 cases** (20 S3 cases: 11 positive / 9 negative) and the ELK temp-index suite
+Tested: **All 10 rules validated with real AWS events/fixtures** (`ConsoleLogin` no-MFA in `ap-southeast-2`, Root `ConsoleLogin` MFA=Yes in `us-west-2` + Root `AttachUserPolicy`, `CreateAccessKey` in `us-east-1`, `AttachUserPolicy` AdministratorAccess, `StopLogging`, `UpdateTrail` generic, `aws_cloudtrail_trail_weakened` via `update-trail-real.json`, `PutUserPolicy` inline admin in `us-east-1`, `PutEventSelectors` ReadOnly camelCase in `ap-southeast-2`, and S3 public policy + ELK v2 converted query). All ten rules have positive and negative tests; the Sigma suite has
+**73 cases** (20 S3 cases: 11 positive / 9 negative) and the ELK temp-index suite
 (`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline`
-queries, test mapping mirroring `05-ingest-elk.ps1`) also passed **69/69** (`remaining=0`).
+queries, test mapping mirroring `05-ingest-elk.ps1`) also passed **73/73** (`remaining=0`).
 Note: existing immutable indices `cloudtrail-aws-main`/`current` map
 `requestParameters.policyArn` dynamically as `text`+`.keyword`, so the exact
 `--without-pipeline` Lucene query returns `0` on `cloudtrail-aws-main`, whereas

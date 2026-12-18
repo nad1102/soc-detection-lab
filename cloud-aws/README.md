@@ -31,16 +31,16 @@ real fixtures, synthetic edge cases and Elastic.
 
 | Rule | Technique | Status |
 |---|---|---|
-| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + us-east-1 fixture + federated SSO & MFA negatives |
-| `aws_root_account_activity.yml` | T1078.004 | PASS real Root event (`attach-user-policy.json`, `mfaAuthenticated: false`) + synthetic pos + `AwsServiceEvent`/IAMUser negatives |
+| `aws_console_login_no_mfa.yml` | T1078.004 | PASS real no-MFA event + real Root MFA (`us-west-2`) negative + us-east-1 fixture + federated SSO & MFA negatives |
+| `aws_root_account_activity.yml` | T1078.004 | PASS real Root events (`attach-user-policy.json`, `root-console-login-real.json` in `us-west-2` with `MFAUsed: Yes`) + synthetic pos + `AwsServiceEvent`/IAMUser negatives |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
 | `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative (tagged `persistence` + `privilege-escalation`); ELK temp-index 4/4 (requires `policyArn` keyword) |
 | `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative; ELK temp-index 4/4 |
 | `aws_cloudtrail_trail_weakened.yml` | T1685.002 | PASS real `UpdateTrail` (`isMultiRegionTrail: false`) + synthetic + `snsTopicName`-only & failed negatives; ELK temp-index 4/4 |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative (downgraded to `low`; `trail_weakened` is the high-fidelity rule); ELK temp-index 4/4 |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches; ELK temp-index 20/20) |
-| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 7 positive / 5 negative (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index 12/12 |
-| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 5 positive / 3 negative (basic `ExcludeManagementEventSources` + `advancedEventSelectors`); ELK temp-index 8/8 |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS real `PutUserPolicy` (`us-east-1`, `13/13` cases) + synthetic (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index 13/13 |
+| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS real `PutEventSelectors` (`ap-southeast-2` camelCase, `9/9` cases) + synthetic PascalCase/`advancedEventSelectors`; ELK temp-index 9/9 |
 
 > **Lab finding (Root activity):** Inspecting the real lab `attach-user-policy.json`
 > fixture showed that lab admin actions were performed using `userIdentity.type: Root`
@@ -118,6 +118,10 @@ cross-match; triage before suppressing.
 `IncludeManagementEvents: false`, `ReadWriteType: ReadOnly`, basic
 `ExcludeManagementEventSources` (`kms.amazonaws.com`, `rdsdata.amazonaws.com`),
 or `advancedEventSelectors` restricting `readOnly = true` or excluding an
+`eventSource` (`notEquals`), and excludes failed calls. Both **camelCase**
+(`includeManagementEvents`, `readWriteType`, `excludeManagementEventSources` —
+observed in real AWS CloudTrail telemetry) and **PascalCase** (synthetic
+fixtures) are matched explicitly. Full basic and full
 `eventSource` (`notEquals`), and excludes failed calls. Full basic and full
 `advancedEventSelectors` (`eventCategory equals ["Management"]`) are negative
 tests. `advancedEventSelectors` clauses can cross-match across `fieldSelectors`
@@ -128,18 +132,18 @@ out of scope because Sigma cannot reliably express absence/empty arrays.
 ## How to run
 
 ```powershell
-# from the cloud-aws directory (Sigma harness, 69 cases)
+# from the cloud-aws directory (Sigma harness, 73 cases)
 powershell -File tests\run-tests.ps1
 
-# live Elastic validation across all 10 rules (69 cases, mirrors 05-ingest-elk.ps1)
+# live Elastic validation across all 10 rules (73 cases, mirrors 05-ingest-elk.ps1)
 powershell -File tests\run-elastic-cloud-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 ```
 
 The Sigma test runner resolves the repo root from `$PSScriptRoot`; it does not depend
-on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs **69 positive
+on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs **73 positive
 and negative cases** and exits non-zero on failure. `tests/run-elastic-cloud-tests.ps1`
-runs all **69 cases** against live Elastic using `sigma convert -t lucene --without-pipeline`
-and a temp-index mapping mirroring `05-ingest-elk.ps1` (**69/69 PASS**,
+runs all **73 cases** against live Elastic using `sigma convert -t lucene --without-pipeline`
+and a temp-index mapping mirroring `05-ingest-elk.ps1` (**73/73 PASS**,
 `remaining=0`). GitHub Actions validates the Sigma rules and runs the offline
 suite on every push and pull request (`.github/workflows/detections.yml`).
 
@@ -163,10 +167,13 @@ suite on every push and pull request (`.github/workflows/detections.yml`).
 ## Limitations
 
 - `ConsoleLogin` is region-agnostic in the rule and excludes federated identity
-  types (`AssumedRole`, `FederatedUser`, `SAMLUser`, `WebIdentityUser`). The
-  real event was recorded in `ap-southeast-2` (trail home region), while the
-  synthetic fixture uses `us-east-1`.
-- All 10 cloud rules (69/69 cases) are validated via ELK temp-index testing
+  types (`AssumedRole`, `FederatedUser`, `SAMLUser`, `WebIdentityUser`). Real
+  sandbox logins were recorded in `ap-southeast-2` (no-MFA IAMUser),
+  `us-west-2` (Root with `MFAUsed: Yes` via `root-console-login-real.json` —
+  proving Root `ConsoleLogin` must be queried in the signin region, not just
+  `us-east-1` or `ap-southeast-2`), and the synthetic fixture uses `us-east-1`.
+- All 10 cloud rules (73/73 cases, all 10 validated with real AWS CloudTrail
+  events/fixtures) are validated via ELK temp-index testing
   (`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline`
   queries, test mapping mirroring `05-ingest-elk.ps1`). Existing immutable
   indices `cloudtrail-aws-main`/`current` map `policyArn` dynamically as `text`+`.keyword`,

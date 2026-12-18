@@ -388,7 +388,7 @@ try {
   Reset-Index "soclab-win-r7-neg" (Join-Path $windowsFixtures "R7-negative.jsonl")
   $r7Eql = $r7Rule.query
   $r7Hits = Get-EqlCount "soclab-win-r7-pos" $r7Eql
-  Add-Result "R7 Elastic positive" ($r7Hits -eq 3) "procdump/powershell/masqueraded svchost hits=$r7Hits"
+  Add-Result "R7 Elastic positive" ($r7Hits -eq 4) "procdump/powershell/masqueraded svchost + real lab EID 10 hits=$r7Hits"
   Add-Result "R7 Elastic negative" (-not (Test-Eql "soclab-win-r7-neg" $r7Eql)) "Defender paths and 0x1000"
 }
 finally {
