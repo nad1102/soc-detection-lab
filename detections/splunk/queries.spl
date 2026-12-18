@@ -14,7 +14,7 @@ EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*Net.We
 EventID=4104 (((ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*DownloadData*", "*Net.WebClient*", "*Invoke-WebRequest*", "*Invoke-RestMethod*", "*Start-BitsTransfer*")) (ScriptBlockText IN ("*IEX*", "*Invoke-Expression*"))) OR ScriptBlockText IN ("*amsiInitFailed*", "*AmsiUtils*", "*AmsiScanBuffer*")) | table Computer,ScriptBlockText
 
 # ===== R3-fail-then-success.yml =====
-EventID=4625 | table TargetUserName,IpAddress,LogonType
+EventID=4625 NOT TargetUserName="*$" | table TargetUserName,IpAddress,LogonType
 
 # ===== R4-new-country.yml =====
 ResultType=0 | table UserPrincipalName,Location.countryOrRegion,IPAddress,AppDisplayName
@@ -62,7 +62,7 @@ eventSource="iam.amazonaws.com"
 | regex requestParameters.policyDocument="\"Resource\"\\s*:\\s*(\"\\*\"|\\[[^\\]]*\"\\*\"[^\\]]*\\])" | table eventName,requestParameters.userName,requestParameters.roleName,requestParameters.groupName,requestParameters.policyName
 
 # ===== aws_root_account_activity.yml =====
-userIdentity.type="Root" NOT eventType="AwsServiceEvent" | table eventSource,eventName,awsRegion,sourceIPAddress,eventType
+userIdentity.type="Root" NOT (eventType="AwsServiceEvent" OR userIdentity.invokedBy=*) | table eventSource,eventName,awsRegion,sourceIPAddress,eventType
 
 # ===== aws_s3_bucket_policy_public.yml =====
 *
@@ -72,7 +72,7 @@ userIdentity.type="Root" NOT eventType="AwsServiceEvent" | table eventSource,eve
 | eval AWSCondition=if(isnotnull(AWSMatch), "true", "false")
 | rex field=requestParameters.bucketPolicy "(?<bucketPolicyMatch>\"Principal\"\\s*:\\s*(\"\\*\"|\\{\\s*\"AWS\"\\s*:\\s*(\"\\*\"|\\[[^\\]]*\"\\*\"[^\\]]*\\])))"
 | eval bucketPolicyCondition=if(isnotnull(bucketPolicyMatch), "true", "false")
-| search ((eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" PrincipalCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" AWSCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy="*\"Allow\"*" bucketPolicyCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" ("requestParameters.x-amz-acl" IN ("public-read", "public-read-write", "authenticated-read"))) OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" (requestParameters.AccessControlPolicy.AccessControlList.Grant.Grantee.URI IN ("*AllUsers*", "*AuthenticatedUsers*"))) OR (eventSource="s3.amazonaws.com" eventName="DeletePublicAccessBlock") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.IgnorePublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.BlockPublicPolicy=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.publicAccessBlockConfiguration.RestrictPublicBuckets=false)) NOT errorCode=*
+| search ((eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" PrincipalCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy.Statement.Effect="Allow" AWSCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPolicy" requestParameters.bucketPolicy="*\"Allow\"*" bucketPolicyCondition="true") OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" ("requestParameters.x-amz-acl" IN ("public-read", "public-read-write", "authenticated-read"))) OR (eventSource="s3.amazonaws.com" eventName="PutBucketAcl" (requestParameters.AccessControlPolicy.AccessControlList.Grant.Grantee.URI IN ("*AllUsers*", "*AuthenticatedUsers*"))) OR (eventSource="s3.amazonaws.com" eventName="DeleteBucketPublicAccessBlock") OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.PublicAccessBlockConfiguration.BlockPublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.PublicAccessBlockConfiguration.IgnorePublicAcls=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.PublicAccessBlockConfiguration.BlockPublicPolicy=false) OR (eventSource="s3.amazonaws.com" eventName="PutBucketPublicAccessBlock" requestParameters.PublicAccessBlockConfiguration.RestrictPublicBuckets=false)) NOT errorCode=*
 
 # ===== correlation: R1 - 5 failed logons per user in 10 minutes =====
 EventID=4625 NOT TargetUserName="*$"
@@ -87,7 +87,7 @@ EventID=4104 (ScriptBlockText IN ("*DownloadString*", "*DownloadFile*", "*Net.We
 | search event_count >= 3
 
 # ===== correlation: R1b - Password spray (5 distinct users per IP in 10 minutes) =====
-EventID=4625 NOT TargetUserName="*$"
+EventID=4625 NOT (TargetUserName="*$" OR IpAddress IN ("", "-", "127.0.0.1", "::1") OR NOT IpAddress=*)
 | bin _time span=10m
 | stats dc(TargetUserName) as value_count values(TargetUserName) as TargetUserName values(LogonType) as LogonType by _time IpAddress
 | search value_count >= 5

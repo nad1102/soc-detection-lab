@@ -93,9 +93,12 @@ Add-Result "R1 window positive" (Test-R1Window (Read-Events (Join-Path $fixtures
 Add-Result "R1 window short negative" (-not (Test-R1Window (Read-Events (Join-Path $fixtures "R1-negative.jsonl")))) "only 4 failures"
 Add-Result "R1 window spread negative" (-not (Test-R1Window (Read-Events (Join-Path $fixtures "R1-window-negative.jsonl")))) "5 failures spread over 12m"
 
-$r1bBase = Invoke-SigmaMatch -Rule (Join-Path $rules "R1-brute-force.yml") `
+$r1bBase = Invoke-SigmaMatch -Rule (Join-Path $rules "R1b-failed-logon-network.yml") `
   -Fixture (Join-Path $fixtures "R1b-positive.jsonl") -Product windows -Service security
+$r1bBaseNeg = Invoke-SigmaMatch -Rule (Join-Path $rules "R1b-failed-logon-network.yml") `
+  -Fixture (Join-Path $fixtures "R1b-local-ip-negative.jsonl") -Product windows -Service security
 Add-Result "R1b Sigma base" ($r1bBase.Valid -and $r1bBase.Count -eq 5) "sigma matches=$($r1bBase.Count)"
+Add-Result "R1b Sigma local/empty IP negative" ($r1bBaseNeg.Valid -and $r1bBaseNeg.Count -eq 0) "sigma matches=$($r1bBaseNeg.Count)"
 Add-Result "R1b spray positive" (Test-R1bWindow (Read-Events (Join-Path $fixtures "R1b-positive.jsonl"))) "5 distinct users from 1 IP inside 10m"
 Add-Result "R1b same-user negative" (-not (Test-R1bWindow (Read-Events (Join-Path $fixtures "R1b-negative.jsonl")))) "5 failures for 1 user is not spray"
 
@@ -238,7 +241,7 @@ function Get-EqlBlock {
   if (-not $m.Success) { return "" }
   return (($m.Groups["q"].Value) -replace '\s+', ' ').Trim()
 }
-foreach ($ruleName in @("R5", "R6", "R6b", "R7")) {
+foreach ($ruleName in @("R3", "R5", "R6", "R6b", "R7")) {
   $ndObj = Get-Content (Join-Path $ndjsonRules "$ruleName.ndjson") -Raw | ConvertFrom-Json
   $ndNorm = (($ndObj.query) -replace '\s+', ' ').Trim()
   $eqlNorm = Get-EqlBlock $ruleName

@@ -5,12 +5,13 @@ description: >-
   A bucket policy, ACL, or public-access-block change exposed a bucket publicly.
   The rule requires an Allow statement for policy principals, excludes Deny
   statements and failed API calls, and covers canned ACLs, ACL XML grant URIs
-  (AllUsers / AuthenticatedUsers), DeletePublicAccessBlock, and a public-access
-  block configuration with any protection disabled.
+  (AllUsers / AuthenticatedUsers), DeleteBucketPublicAccessBlock, and a
+  PublicAccessBlockConfiguration with any protection disabled.
 references:
   - https://attack.mitre.org/techniques/T1530/
 author: SOC lab
 date: 2026-12-07
+modified: 2026-12-18
 tags:
   - attack.collection
   - attack.t1530
@@ -48,23 +49,23 @@ detection:
       - AuthenticatedUsers
   selection_public_access_block_deleted:
     eventSource: s3.amazonaws.com
-    eventName: DeletePublicAccessBlock
+    eventName: DeleteBucketPublicAccessBlock
   selection_pab_acl:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPublicAccessBlock
-    requestParameters.publicAccessBlockConfiguration.BlockPublicAcls: false
+    requestParameters.PublicAccessBlockConfiguration.BlockPublicAcls: false
   selection_pab_ignore:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPublicAccessBlock
-    requestParameters.publicAccessBlockConfiguration.IgnorePublicAcls: false
+    requestParameters.PublicAccessBlockConfiguration.IgnorePublicAcls: false
   selection_pab_policy:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPublicAccessBlock
-    requestParameters.publicAccessBlockConfiguration.BlockPublicPolicy: false
+    requestParameters.PublicAccessBlockConfiguration.BlockPublicPolicy: false
   selection_pab_restrict:
     eventSource: s3.amazonaws.com
     eventName: PutBucketPublicAccessBlock
-    requestParameters.publicAccessBlockConfiguration.RestrictPublicBuckets: false
+    requestParameters.PublicAccessBlockConfiguration.RestrictPublicBuckets: false
   filter_failed:
     errorCode|exists: true
   condition: >-

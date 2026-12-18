@@ -54,6 +54,24 @@ $mappingsObj.properties.requestParameters.properties | Add-Member -NotePropertyN
 $mappingsObj.properties.requestParameters.properties | Add-Member -NotePropertyName "policyDocument" -NotePropertyValue @{ type = "keyword"; ignore_above = 32766 } -Force
 # Mirrors cloud-aws/scripts/05-ingest-elk.ps1: wildcard on ARN requires keyword; dynamic text mapping splits on ':' and '/'
 $mappingsObj.properties.requestParameters.properties | Add-Member -NotePropertyName "policyArn" -NotePropertyValue @{ type = "keyword"; ignore_above = 2048 } -Force
+$eventSelectorProps = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+$eventSelectorProps["includeManagementEvents"] = @{ type = "boolean" }
+$eventSelectorProps["IncludeManagementEvents"] = @{ type = "boolean" }
+$eventSelectorProps["readWriteType"] = @{ type = "keyword" }
+$eventSelectorProps["ReadWriteType"] = @{ type = "keyword" }
+$eventSelectorProps["excludeManagementEventSources"] = @{ type = "keyword" }
+$eventSelectorProps["ExcludeManagementEventSources"] = @{ type = "keyword" }
+$mappingsObj.properties.requestParameters.properties | Add-Member -NotePropertyName "eventSelectors" -NotePropertyValue @{
+  properties = $eventSelectorProps
+} -Force
+$mappingsObj.properties.requestParameters.properties | Add-Member -NotePropertyName "PublicAccessBlockConfiguration" -NotePropertyValue @{
+  properties = @{
+    BlockPublicAcls       = @{ type = "boolean" }
+    IgnorePublicAcls      = @{ type = "boolean" }
+    BlockPublicPolicy     = @{ type = "boolean" }
+    RestrictPublicBuckets = @{ type = "boolean" }
+  }
+} -Force
 
 $cases = @(
   @{ rule = "aws_iam_admin_policy_attached.yml"; events = "attach-user-policy.json"; expect = $true; note = "admin policy real" },
@@ -83,8 +101,10 @@ $cases = @(
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-private.json"; expect = $false; note = "private ACL negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-xml-allusers.json"; expect = $true; note = "ACL XML AllUsers synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-xml-authusers.json"; expect = $true; note = "ACL XML AuthenticatedUsers array synthetic" },
-  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-public-access-block.json"; expect = $true; note = "DeletePublicAccessBlock synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-public-access-block.json"; expect = $true; note = "DeleteBucketPublicAccessBlock synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-bucket-public-access-block-real.json"; expect = $true; note = "DeleteBucketPublicAccessBlock real" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-disabled.json"; expect = $true; note = "public access block disabled synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-disabled-real.json"; expect = $true; note = "public access block disabled real" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-enabled.json"; expect = $false; note = "public access block enabled negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-error.json"; expect = $false; note = "failed public access block negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-string.json"; expect = $true; note = "raw JSON string public policy synthetic" },
@@ -119,6 +139,7 @@ $cases = @(
   @{ rule = "aws_root_account_activity.yml"; events = "root-console-login.json"; expect = $true; note = "root ConsoleLogin synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-create-access-key.json"; expect = $true; note = "root CreateAccessKey synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-aws-service-event.json"; expect = $false; note = "root AwsServiceEvent negative" },
+  @{ rule = "aws_root_account_activity.yml"; events = "root-invoked-by-service.json"; expect = $false; note = "root invokedBy service negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "attach-group-policy.json"; expect = $false; note = "IAMUser AttachGroupPolicy negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "put-user-policy-read-only.json"; expect = $false; note = "IAMUser PutUserPolicy negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },

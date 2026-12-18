@@ -39,7 +39,7 @@ winlog.event_id:"1" and winlog.event_data.Image:*schtasks.exe
 // Q10 - LSASS process access with credential-dump rights (R7)
 winlog.event_id:"10" and winlog.event_data.TargetImage:*\\lsass.exe
   and winlog.event_data.GrantedAccess:(0x1010 or 0x1410 or 0x1438 or 0x143a or 0x1fffff or 0x1038 or 0x147a)
-  and not (winlog.event_data.SourceImage:("C:\\Windows\\System32\\svchost.exe" or "C:\\Windows\\System32\\csrss.exe" or "C:\\Windows\\System32\\wininit.exe" or "C:\\Windows\\System32\\lsass.exe" or "System") or winlog.event_data.SourceImage:C\:\\Program\ Files\\Windows\ Defender\\* or winlog.event_data.SourceImage:C\:\\ProgramData\\Microsoft\\Windows\ Defender\\Platform\\*)
+  and not (winlog.event_data.SourceImage:("C:\\Windows\\System32\\svchost.exe" or "C:\\Windows\\System32\\csrss.exe" or "C:\\Windows\\System32\\wininit.exe" or "C:\\Windows\\System32\\lsass.exe" or "C:\\Windows\\system32\\svchost.exe" or "C:\\Windows\\system32\\csrss.exe" or "C:\\Windows\\system32\\wininit.exe" or "C:\\Windows\\system32\\lsass.exe" or "System") or winlog.event_data.SourceImage:C\:\\Program\ Files\\Windows\ Defender\\* or winlog.event_data.SourceImage:C\:\\ProgramData\\Microsoft\\Windows\ Defender\\Platform\\*)
 
 // Q11 - Single-event PowerShell 4104 download cradle or AMSI tamper (R2a)
 winlog.event_id:"4104" and (((message:(*downloadstring* or *downloadfile* or *downloaddata* or *net.webclient*) or message:("Invoke-WebRequest" or "Invoke-RestMethod" or "Start-BitsTransfer")) and message:("IEX" or "Invoke-Expression")) or message:(*amsiinitfailed* or *amsiutils* or *amsiscanbuffer*))

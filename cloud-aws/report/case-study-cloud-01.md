@@ -1,5 +1,7 @@
 # Case study: a CloudTrail detection lab that survives real data
 
+> **2026-12-18 update:** The initial 2026-12-08 phase described below (8 rules, 51 tests) was later expanded to **10 CloudTrail Sigma rules and 76/76 Sigma + ELK temp-index tests**, with all 10 rules validated against real AWS events/fixtures (including `aws_root_account_activity.yml`, `aws_cloudtrail_trail_weakened.yml`, real `PutUserPolicy`, real `PutEventSelectors` camelCase, and real `PutBucketPublicAccessBlock` / `DeleteBucketPublicAccessBlock`). See `../README.md` and `../coverage.md` for the current matrix.
+
 ## Context
 
 I built a small AWS sandbox to practise detection engineering on real
@@ -50,8 +52,8 @@ requestParameters.bucketPolicy.Statement.Principal: '\*'
 I also split `PutBucketAcl` into its own selection with `public-read` /
 `public-read-write` / `authenticated-read`, added an ACL XML grant-URI branch
 (`AllUsers` / `AuthenticatedUsers`, object and array), a `Principal.AWS` branch
-(including arrays), `DeletePublicAccessBlock`, a disabled
-`PutBucketPublicAccessBlock`, and a raw JSON-string policy branch. Failed API
+(including arrays), `DeleteBucketPublicAccessBlock`, a disabled
+`PutBucketPublicAccessBlock` (`PublicAccessBlockConfiguration` PascalCase), and a raw JSON-string policy branch. Failed API
 calls are filtered with `errorCode|exists: true`; `Deny` statements and failed
 calls have explicit negative tests, together with the CloudTrail
 service-principal policy.
@@ -87,8 +89,8 @@ between elements of the `Statement` array. A policy that mixes a private `Allow`
 statement with a `Deny` statement carrying `Principal: "*"` can therefore
 cross-match in `sigma match` on the parsed object **and** in the `flattened`
 query — not only in the raw-string branch. Triage such mixed policies before
-suppressing. Account-level `PutAccountPublicAccessBlock` /
-`DeleteAccountPublicAccessBlock` (`s3control.amazonaws.com`) and object-level
+suppressing. Account-level `PutPublicAccessBlock` /
+`DeletePublicAccessBlock` (`s3control.amazonaws.com`) and object-level
 `PutObjectAcl` are out of scope for this rule. `PutInsightSelectors` with an
 empty `insightSelectors` array is also out of scope. Terraform is validated only
 (`fmt -check`, `init -backend=false`, `validate`); no `apply` was run. Splunk SPL

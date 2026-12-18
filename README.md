@@ -17,7 +17,7 @@ soc-detection-lab/
 ├─ reports/report-3.md · report-template.md · case-study-windows-01.md
 ├─ tests/windows/ · tests/run-windows-tests.ps1
 ├─ tests/elastic/ · tests/elastic/run-elastic-tests.ps1 · run-rule-preview-tests.ps1
-└─ cloud-aws/ (10 Sigma rules, 73 tests, scripts, terraform, evidence, case study)
+└─ cloud-aws/ (10 Sigma rules, 76 tests, scripts, terraform, evidence, case study)
 ```
 
 Screenshot inventory: `screenshots/MANIFEST.md`. Scenario 3 and 4 are **partial
@@ -38,14 +38,14 @@ sets** (dataset-based validation); images were not renamed or recompressed.
    **48 → 14 alerts**, but a real `IEX (New-Object Net.WebClient).DownloadString(...)`
    cradle emits only **1** EventID 4104 block and fell below the threshold. Split
    into **R2a** (single-event high-confidence cradle + AMSI tamper) and **R2**
-   (burst rule for weaker standalone signals with `now-7m` lookback).
+   (burst rule for weaker standalone signals with `now-5m` lookback).
 4. **Elasticsearch `standard` analyzer compound-token misses:** `_analyze` and
    Kibana `rules/preview` showed `standard` tokenizes `$wc.DownloadString`,
    `System.Net.WebClient`, and `$env:amsiInitFailed` as single compound tokens
    (`wc.downloadstring`, `system.net.webclient`, `env:amsiinitfailed`), causing
    plain KQL phrase queries to return **0 alerts** for R2 and **2/3** for R2a.
    Switching dotted/colon terms to KQL wildcards while keeping phrases for
-   hyphenated cmdlets (`"Invoke-Expression"`) passed all 17 Kibana preview cases.
+   hyphenated cmdlets (`"Invoke-Expression"`) passed all 24 Kibana preview cases.
 5. **The R6b `http://` XML namespace trap:** Adding `'http://'` to EventID 4698
    `TaskContent` triggered **25/25 (100%) FPs** on real `winlogbeat-*` logs
    because every Task Scheduler XML begins with
@@ -74,7 +74,7 @@ sets** (dataset-based validation); images were not renamed or recompressed.
 |---|---|---|---|---|
 | R1 | `1d4ca631-34da-443e-a185-02c650a1192c` | threshold | medium | 5×4625 per non-machine user / 10m |
 | R1b | `f6599bfe-9852-41af-a1d1-0002dea1c404` | threshold (cardinality) | medium | 5 distinct non-machine users from 1 IP / 10m (password spray) |
-| R2 | `d4b7e2a1-6c58-4f91-8a3d-2e7b5c9f1a46` | threshold | high | 3 weak-signal keyword blocks per host / 5m (`from: now-7m`) |
+| R2 | `d4b7e2a1-6c58-4f91-8a3d-2e7b5c9f1a46` | threshold | high | 3 weak-signal keyword blocks per host / 5m (`from: now-5m`) |
 | R2a | `9def5440-3ba8-4cb0-a1cd-c0b891a9fcf4` | query | high | Single-event 4104 `(download and IEX/Invoke-Expression)` or AMSI tamper |
 | R3 | `22e587a8-3dd9-4b45-8d88-85888ab6dc49` | EQL | medium | 5×4625 → 4624 type 3/10, user+IP, 15m |
 | R4 | `c7e2a4d9-6b31-4f58-9a0d-3e5b7c1f8d26` | New Terms | medium | new (UPN, country) success, 30d |
@@ -154,28 +154,28 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 ## Tests
 
 ```powershell
-# Windows rules: JSON logic, sliding windows, Sigma match, NDJSON==EQL check (38 cases)
+# Windows rules: JSON logic, sliding windows, Sigma match, NDJSON==EQL check (40 cases)
 powershell -File tests\run-windows-tests.ps1
 
-# Cloud rules: 10 CloudTrail rules, 73 positive/negative cases (Sigma + ELK)
+# Cloud rules: 10 CloudTrail rules, 76 positive/negative cases (Sigma + ELK)
 powershell -File cloud-aws\tests\run-tests.ps1
 powershell -File cloud-aws\tests\run-elastic-cloud-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 
 # Optional: run Windows rules against the live ELK lab (30 cases, not CI)
 powershell -File tests\elastic\run-elastic-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 
-# Optional: execute deployed NDJSON rules via Kibana rules/preview (17 cases, not CI)
+# Optional: execute deployed NDJSON rules via Kibana rules/preview (24 cases, not CI)
 powershell -File tests\elastic\run-rule-preview-tests.ps1 -Elastic "http://192.168.12.3:9200" -Kibana "http://192.168.12.3:5601" -CredFile "D:\HyperV\cred.txt"
 ```
 
 The Windows JSON suite covers R1/R1b/R2 sliding windows, R2a single-cradle
 split, R3 multi-user/multi-IP/timeout/LogonType 10 cases, R4 first-seen-country
 logic, R5 extended process-creation, R6 `schtasks`, R6b `4698` `TaskContent`, R7
-LSASS masquerade/Defender exclusions, and EQL-to-NDJSON equality (38/38 cases).
+LSASS masquerade/Defender exclusions, and EQL-to-NDJSON equality (40/40 cases).
 The live ELK suite executes the same queries/EQL against Elastic (30/30 cases),
 while `run-rule-preview-tests.ps1` validates the actual `rules/*.ndjson` payloads
 against Kibana's detection engine with production `winlogbeat-8.17.0` mappings
-(17/17 cases). The cloud suite covers ten CloudTrail rules (73/73 cases). GitHub
+(24/24 cases). The cloud suite covers ten CloudTrail rules (76/76 cases). GitHub
 Actions validates both Sigma directories and runs the JSON suites on every push
 and pull request.
 
@@ -209,7 +209,8 @@ and pull request.
   after merging `lab/sysmon/sysmon-lsass-processaccess.xml` (benign built-in
   handle diagnostics -> 4/6 live Winlogbeat/Elastic EQL hits) alongside
   synthetic masquerade and Defender exclusion fixtures.
-- All 10 cloud rules (73/73 cases, all 10 validated with real AWS events/fixtures)
+- All 10 cloud rules (76/76 cases, all 10 validated with real AWS events/fixtures,
+  including real `PutBucketPublicAccessBlock` and `DeleteBucketPublicAccessBlock`)
   are validated on ELK temp indices via
   `cloud-aws/tests/run-elastic-cloud-tests.ps1` (exact `sigma convert -t lucene --without-pipeline`
   queries, test mapping mirroring `05-ingest-elk.ps1` with `policyArn: keyword`).
@@ -223,7 +224,7 @@ and pull request.
 
 ## Cloud lab
 
-AWS CloudTrail detection lab: `cloud-aws/README.md` (10 rules, 73 tests, evidence).
+AWS CloudTrail detection lab: `cloud-aws/README.md` (10 rules, 76 tests, evidence).
 
 ## Case studies
 

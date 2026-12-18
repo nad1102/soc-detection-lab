@@ -1,6 +1,5 @@
 title: SOCLAB R3 - Failed logon base event (sequence in EQL)
 id: 22e587a8-3dd9-4b45-8d88-85888ab6dc49
-name: soclab_r3_failed_logon
 status: experimental
 description: >-
   Base Sigma rule for the failed-logon leg of R3 (EventID 4625). Sigma cannot
@@ -17,7 +16,9 @@ logsource:
 detection:
   selection:
     EventID: 4625
-  condition: selection
+  filter_machine:
+    TargetUserName|endswith: '$'
+  condition: selection and not filter_machine
 fields:
   - TargetUserName
   - IpAddress

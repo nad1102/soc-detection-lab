@@ -32,6 +32,14 @@ try {
   }
 }
 if (-not $indexExists) {
+  $eventSelectorProps = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+  $eventSelectorProps["includeManagementEvents"] = @{ type = "boolean" }
+  $eventSelectorProps["IncludeManagementEvents"] = @{ type = "boolean" }
+  $eventSelectorProps["readWriteType"] = @{ type = "keyword" }
+  $eventSelectorProps["ReadWriteType"] = @{ type = "keyword" }
+  $eventSelectorProps["excludeManagementEventSources"] = @{ type = "keyword" }
+  $eventSelectorProps["ExcludeManagementEventSources"] = @{ type = "keyword" }
+
   $mapping = @{
     mappings = @{
       properties = @{
@@ -42,9 +50,14 @@ if (-not $indexExists) {
             # wildcard on ARN requires keyword; dynamic text mapping splits on ':' and '/'
             policyArn = @{ type = "keyword"; ignore_above = 2048 }
             eventSelectors = @{
+              properties = $eventSelectorProps
+            }
+            PublicAccessBlockConfiguration = @{
               properties = @{
-                IncludeManagementEvents = @{ type = "boolean" }
-                ReadWriteType = @{ type = "keyword" }
+                BlockPublicAcls       = @{ type = "boolean" }
+                IgnorePublicAcls      = @{ type = "boolean" }
+                BlockPublicPolicy     = @{ type = "boolean" }
+                RestrictPublicBuckets = @{ type = "boolean" }
               }
             }
           }

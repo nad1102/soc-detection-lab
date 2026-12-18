@@ -53,7 +53,7 @@ date: 2026-12-18
 correlation:
   type: value_count
   rules:
-    - soclab_r1_failed_logon
+    - soclab_r1b_failed_logon_network
   group-by:
     - IpAddress
   timespan: 10m

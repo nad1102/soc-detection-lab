@@ -11,8 +11,9 @@ Helper scripts:
 - `03-simulate-attacks.ps1` - dry-run by default; `-Execute` creates the test identities/events.
 - `04-export-cloudtrail.ps1` - download S3 logs, redact, write NDJSON.
 - `05-ingest-elk.ps1` - bulk ingest NDJSON into Elasticsearch; prompts for password.
-  Creates a missing index with `bucketPolicy: flattened`, `policyDocument` as
-  `keyword`, and `eventSelectors` fields; normalizes only lines whose
+  Creates a missing index with `bucketPolicy: flattened`, `policyDocument` and
+  `policyArn` as `keyword`, both camelCase and PascalCase `eventSelectors` fields,
+  and `PublicAccessBlockConfiguration` boolean fields; normalizes only lines whose
   `bucketPolicy` is a raw JSON string; every other line is indexed unchanged to
   preserve ISO-8601 timestamps and avoid PowerShell escaping.
 - `06-cleanup.ps1` - dry-run by default; `-Execute` removes test identities/role and stops the trail.
@@ -87,7 +88,7 @@ aws cloudtrail start-logging --name soclab-mgmt-trail --profile soclab-sandbox
 powershell -File tests\run-tests.ps1
 ```
 
-The runner has 51 positive/negative cases, uses `$PSScriptRoot` for the repo
+The runner has 76 positive/negative cases, uses `$PSScriptRoot` for the repo
 root and accepts `SIGMA_CLI` from the environment. GitHub Actions runs the same
 suite on push and pull request.
 

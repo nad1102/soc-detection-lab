@@ -13,10 +13,10 @@ $ruleRoot = Join-Path (Join-Path (Join-Path $Root "detections") "sigma") "cloud"
 $fixtureRoot = Join-Path (Join-Path $Root "tests") "fixtures"
 # The only intentional validator exclusion is the escaped wildcard: '\*' is a
 # literal principal, not a Sigma wildcard. ATT&CK tags must be valid.
-$checkOut = & $Sigma check -x escaped_wildcard $ruleRoot 2>&1
+$checkOut = & $Sigma check --fail-on-error --fail-on-issues -x escaped_wildcard $ruleRoot 2>&1
 $checkCode = $LASTEXITCODE
-$checkOut | ForEach-Object { $_ }
-$checkText = $checkOut -join "`n"
+$checkOut | ForEach-Object { "$_" }
+$checkText = ($checkOut | ForEach-Object { "$_" }) -join "`n"
 $checkSummary = [regex]::Match($checkText, 'Found (\d+) errors, (\d+) condition errors and (\d+) issues')
 if ($checkCode -ne 0 -or -not $checkSummary.Success -or
     [int]$checkSummary.Groups[1].Value -ne 0 -or
@@ -54,8 +54,10 @@ $cases = @(
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-private.json"; expect = $false; note = "private ACL negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-xml-allusers.json"; expect = $true; note = "ACL XML AllUsers synthetic" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-acl-xml-authusers.json"; expect = $true; note = "ACL XML AuthenticatedUsers array synthetic" },
-  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-public-access-block.json"; expect = $true; note = "DeletePublicAccessBlock synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-public-access-block.json"; expect = $true; note = "DeleteBucketPublicAccessBlock synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "delete-bucket-public-access-block-real.json"; expect = $true; note = "DeleteBucketPublicAccessBlock real" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-disabled.json"; expect = $true; note = "public access block disabled synthetic" },
+  @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-disabled-real.json"; expect = $true; note = "public access block disabled real" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-enabled.json"; expect = $false; note = "public access block enabled negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-public-access-block-error.json"; expect = $false; note = "failed public access block negative" },
   @{ rule = "aws_s3_bucket_policy_public.yml"; events = "put-bucket-policy-public-string.json"; expect = $true; note = "raw JSON string public policy synthetic" },
@@ -90,6 +92,7 @@ $cases = @(
   @{ rule = "aws_root_account_activity.yml"; events = "root-console-login.json"; expect = $true; note = "root ConsoleLogin synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-create-access-key.json"; expect = $true; note = "root CreateAccessKey synthetic" },
   @{ rule = "aws_root_account_activity.yml"; events = "root-aws-service-event.json"; expect = $false; note = "root AwsServiceEvent negative" },
+  @{ rule = "aws_root_account_activity.yml"; events = "root-invoked-by-service.json"; expect = $false; note = "root invokedBy service negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "attach-group-policy.json"; expect = $false; note = "IAMUser AttachGroupPolicy negative" },
   @{ rule = "aws_root_account_activity.yml"; events = "put-user-policy-read-only.json"; expect = $false; note = "IAMUser PutUserPolicy negative" },
   @{ rule = "aws_console_login_no_mfa.yml"; events = "console-login-real.json"; expect = $true; note = "no MFA real" },

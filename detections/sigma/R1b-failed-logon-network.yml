@@ -1,0 +1,38 @@
+title: SOCLAB R1b - Failed network logon base event
+id: 7c3e9a14-8b2f-4e6d-9a41-3d5f8b2e7c90
+name: soclab_r1b_failed_logon_network
+status: experimental
+description: >-
+  Base Sigma rule for password spray correlation (R1b): failed Windows logons
+  (4625) excluding machine accounts and empty, "-", or loopback IpAddress values.
+references:
+  - https://attack.mitre.org/techniques/T1110/003/
+author: SOC lab
+date: 2026-12-18
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+  filter_machine:
+    TargetUserName|endswith: '$'
+  filter_no_ip:
+    IpAddress:
+      - ''
+      - '-'
+      - '127.0.0.1'
+      - '::1'
+  filter_missing_ip:
+    IpAddress: null
+  condition: selection and not 1 of filter_*
+fields:
+  - TargetUserName
+  - IpAddress
+  - LogonType
+falsepositives:
+  - NAT or bastion hosts with multiple users mistyping passwords
+level: medium
+tags:
+  - attack.credential-access
+  - attack.t1110.003

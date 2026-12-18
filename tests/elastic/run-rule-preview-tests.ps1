@@ -116,7 +116,9 @@ function Invoke-RulePreviewCount {
     $payload[$p.Name] = $p.Value
   }
   $payload["index"] = @($Index)
-  $payload["from"] = "now-10m"
+  if (-not $payload.ContainsKey("from") -or -not $payload["from"]) {
+    $payload["from"] = "now-10m"
+  }
   $payload["invocationCount"] = 1
   $payload["timeframeEnd"] = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
 
@@ -143,14 +145,21 @@ function Invoke-RulePreviewCount {
 }
 
 $cases = @(
+  @{ rule = "R1.ndjson"; name = "R1 preview positive"; fixture = "R1-positive.jsonl"; expectPos = $true },
+  @{ rule = "R1.ndjson"; name = "R1 preview short negative"; fixture = "R1-negative.jsonl"; expectPos = $false },
+  @{ rule = "R1.ndjson"; name = "R1 preview window negative"; fixture = "R1-window-negative.jsonl"; expectPos = $false },
   @{ rule = "R1b.ndjson"; name = "R1b preview positive"; fixture = "R1b-positive.jsonl"; expectPos = $true },
   @{ rule = "R1b.ndjson"; name = "R1b preview negative"; fixture = "R1b-negative.jsonl"; expectPos = $false },
   @{ rule = "R2.ndjson"; name = "R2 preview positive"; fixture = "R2-positive.jsonl"; expectPos = $true },
   @{ rule = "R2.ndjson"; name = "R2 preview negative"; fixture = "R2-negative.jsonl"; expectPos = $false },
+  @{ rule = "R2.ndjson"; name = "R2 preview window negative"; fixture = "R2-window-negative.jsonl"; expectPos = $false },
   @{ rule = "R2.ndjson"; name = "R2 preview lowercase positive"; fixture = "R2-lowercase-positive.jsonl"; expectPos = $true },
   @{ rule = "R2a.ndjson"; name = "R2a preview positive"; fixture = "R2a-positive.jsonl"; expectPos = $true; expectExact = 3 },
   @{ rule = "R2a.ndjson"; name = "R2a preview negative"; fixture = "R2a-negative.jsonl"; expectPos = $false },
   @{ rule = "R2a.ndjson"; name = "R2a preview single cradle"; fixture = "R2-single-cradle.jsonl"; expectPos = $true },
+  @{ rule = "R3.ndjson"; name = "R3 preview positive"; fixture = "R3-positive.jsonl"; expectPos = $true },
+  @{ rule = "R3.ndjson"; name = "R3 preview type-2 negative"; fixture = "R3-negative.jsonl"; expectPos = $false },
+  @{ rule = "R3.ndjson"; name = "R3 preview timeout negative"; fixture = "R3-timeout-negative.jsonl"; expectPos = $false },
   @{ rule = "R5.ndjson"; name = "R5 preview positive"; fixture = "R5-positive.json"; expectPos = $true },
   @{ rule = "R5.ndjson"; name = "R5 preview extended positive"; fixture = "R5-positive-extended.jsonl"; expectPos = $true },
   @{ rule = "R5.ndjson"; name = "R5 preview negative"; fixture = "R5-negative.json"; expectPos = $false },

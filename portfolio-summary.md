@@ -2,7 +2,7 @@
 
 Windows lab: five scenarios, ten rules (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`,
 `R5`, `R6`, `R6b`, `R7`), eleven hunting queries. Cloud lab: ten CloudTrail
-rules, 73 positive/negative tests. Numbers below are measured, not estimated.
+rules, 76 positive/negative tests. Numbers below are measured, not estimated.
 
 | Scenario | ATT&CK | Data | Rule | Evidence |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ rules, 73 positive/negative tests. Numbers below are measured, not estimated.
 
 ## Key results
 
-- 10 Windows detections (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`, `R5`, `R6`, `R6b`, `R7`); `R5..R7` deployed NDJSON are EQL matching `rules.eql`.
+- 10 Windows detections (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`, `R5`, `R6`, `R6b`, `R7`); `R3` and `R5..R7` deployed NDJSON are EQL matching `rules.eql`.
 - 11 hunting queries: Q1 220 · Q2 79 · Q3 6 · Q4 503 · Q5 1 · Q6 19 (campaign; 25 total 4698) · Q7 4/2 · Q8 1/1;
   Q9/Q10/Q11 are rule-backed R6/R7/R2a queries (not 24h campaign counts).
 - Historical campaign (`2026-12-04T02:00–03:05Z`, reported 2026-12-05): 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident; historical tuning R2 48 → 14 (24h).
@@ -32,11 +32,11 @@ rules, 73 positive/negative tests. Numbers below are measured, not estimated.
   StopLogging/DeleteTrail, CloudTrail trail security weakened (high), generic
   UpdateTrail (low), CloudTrail event selectors weakened (basic +
   `advancedEventSelectors`), and public S3 policy/ACL.
-- **73/73** Sigma tests AND **73/73** ELK temp-index tests (`run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, test mapping mirroring `05-ingest-elk.ps1`); **10/10 rules validated with real AWS events/fixtures** (`ConsoleLogin` no-MFA in `ap-southeast-2`, Root `ConsoleLogin` `MFAUsed: Yes` in `us-west-2` + Root `AttachUserPolicy`, `CreateAccessKey`, `AttachUserPolicy` admin, `StopLogging`, `UpdateTrail`, `trail_weakened`, `PutUserPolicy` inline admin in `us-east-1`, `PutEventSelectors` camelCase in `ap-southeast-2`, and S3 public policy fixture + ELK v2 query).
-- Windows rules: **38/38** JSON logic fixtures, **30/30** live Elastic queries/EQL
+- **76/76** Sigma tests AND **76/76** ELK temp-index tests (`run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, test mapping mirroring `05-ingest-elk.ps1`); **10/10 rules validated with real AWS events/fixtures** (`ConsoleLogin` no-MFA in `ap-southeast-2`, Root `ConsoleLogin` `MFAUsed: Yes` in `us-west-2` + Root `AttachUserPolicy`, `CreateAccessKey`, `AttachUserPolicy` admin, `StopLogging`, `UpdateTrail`, `trail_weakened`, `PutUserPolicy` inline admin in `us-east-1`, `PutEventSelectors` camelCase in `ap-southeast-2`, and S3 public policy + `PutBucketPublicAccessBlock`/`DeleteBucketPublicAccessBlock` real fixtures).
+- Windows rules: **40/40** JSON logic fixtures, **30/30** live Elastic queries/EQL
   (R4 uses cardinality; the real New Terms engine is validated separately by
   `tests/elastic/run-new-terms-test.ps1`, 4 alerts and 3 negatives), and
-  **17/17** Kibana `rules/preview` checks against `winlogbeat-8.17.0` mappings.
+  **24/24** Kibana `rules/preview` checks against `winlogbeat-8.17.0` mappings.
 - Real ConsoleLogin and UpdateTrail events captured in `ap-southeast-2`;
   snapshot 85 docs, fixed main 87 docs, validation v2 87 docs; aliases
   `cloudtrail-aws-main` and `cloudtrail-aws-current`.
@@ -56,13 +56,13 @@ rules, 73 positive/negative tests. Numbers below are measured, not estimated.
 - **Known S3 cross-statement FP:** mixed Allow+Deny policies can cross-match in
   `sigma match` and Elasticsearch `flattened`. Triage before suppressing.
 - **Out of scope for S3 / selectors:** account-level
-  `PutAccountPublicAccessBlock`/`DeleteAccountPublicAccessBlock`, object-level
+  `PutPublicAccessBlock`/`DeletePublicAccessBlock` (`s3control.amazonaws.com`), object-level
   `PutObjectAcl`, omitted Management selectors in `advancedEventSelectors`, and
   empty `PutInsightSelectors`.
 - **R7 validated with real Sysmon EID 10 telemetry** from `vm-soclab-win01`
   after enabling `lab/sysmon/sysmon-lsass-processaccess.xml` (4/6 live Winlogbeat
   EQL hits on Elastic + masquerade synthetic tests).
-- All 10 cloud rules (73/73 cases) are validated via `cloud-aws/tests/run-elastic-cloud-tests.ps1`
+- All 10 cloud rules (76/76 cases) are validated via `cloud-aws/tests/run-elastic-cloud-tests.ps1`
   (test mapping mirrors `05-ingest-elk.ps1`, incl. `policyArn: keyword`; legacy
   `cloudtrail-aws-main` requires `.keyword` for `Attach*Policy`).
 - Terraform is validated only; no `terraform apply` was run. Splunk SPL is

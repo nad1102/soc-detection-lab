@@ -19,7 +19,9 @@ detection:
     userIdentity.type: Root
   filter_service:
     eventType: AwsServiceEvent
-  condition: selection and not filter_service
+  filter_invoked_by:
+    userIdentity.invokedBy|exists: true
+  condition: selection and not 1 of filter_*
 fields:
   - eventSource
   - eventName

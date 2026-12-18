@@ -1,5 +1,7 @@
 # Cloud investigation 01 - AWS CloudTrail sandbox
 
+> **2026-12-18 update:** This report documents the initial 2026-12-07/08 capture (8 rules, 51 tests). The cloud suite now covers **10 Sigma rules and 76/76 Sigma + ELK temp-index tests** (all 10 rules backed by real AWS events/fixtures, including real `PutBucketPublicAccessBlock` & `DeleteBucketPublicAccessBlock` telemetry). See `../README.md` and `../coverage.md` for current totals.
+
 ## Summary
 
 ATT&CK behaviours were executed in an AWS sandbox (S1-S5, plus S1b for a second
@@ -75,7 +77,7 @@ are redacted.
   ACL, a `Deny` statement with a wildcard principal, an enabled public-access
   block, and failed calls; added positives for a `Principal.AWS` array,
   `authenticated-read`, ACL XML `AllUsers` / `AuthenticatedUsers`,
-  `DeletePublicAccessBlock`, a disabled `PutBucketPublicAccessBlock`, and a raw
+  `DeleteBucketPublicAccessBlock`, a disabled `PutBucketPublicAccessBlock`, and a raw
   JSON-string policy using a Principal-adjacent regex. Negative raw-string cases
   include a private service principal and a private principal with
   `"Action":"*"`.
@@ -111,7 +113,7 @@ are redacted.
   because `flattened` has no nested boundary between `Statement` array elements.
   Triage before suppressing.
 - **Out of scope for the S3 rule:** account-level
-  `PutAccountPublicAccessBlock` / `DeleteAccountPublicAccessBlock`
+  `PutPublicAccessBlock` / `DeletePublicAccessBlock`
   (`s3control.amazonaws.com`) and object-level `PutObjectAcl`.
 - IAM inline-admin and CloudTrail event-selector rules use synthetic fixtures;
   `PutInsightSelectors` with an empty array is out of scope.

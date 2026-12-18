@@ -99,6 +99,28 @@ data "aws_iam_policy_document" "cloudtrail_bucket" {
       values   = ["arn:aws:cloudtrail:${var.aws_region}:${data.aws_caller_identity.current.account_id}:trail/${var.trail_name}"]
     }
   }
+
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    actions = ["s3:*"]
+    resources = [
+      aws_s3_bucket.logs.arn,
+      "${aws_s3_bucket.logs.arn}/*",
+    ]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "trail" {
@@ -111,6 +133,7 @@ resource "aws_cloudtrail" "trail" {
   s3_bucket_name                = aws_s3_bucket.logs.id
   include_global_service_events = true
   is_multi_region_trail         = var.is_multi_region_trail
+  enable_log_file_validation    = true
   enable_logging                = var.enable_logging
 
   event_selector {
