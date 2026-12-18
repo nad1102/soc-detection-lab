@@ -52,6 +52,12 @@ sets** (dataset-based validation); images were not renamed or recompressed.
    `xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"`. Removing
    `http://`/`https://` yielded **5/25 real hits** (4 attack tasks + 1
    deliberate lab noise task `\LAB_NOISE`) and **0/20** built-in Windows tasks.
+6. **AWS `policyArn` dynamic `text` mapping:** Exact `sigma convert -t lucene --without-pipeline`
+   returned `0` hits for `aws_iam_admin_policy_attached.yml` on legacy
+   `cloudtrail-aws-main` because dynamic mapping splits `arn:aws:iam::aws:policy/AdministratorAccess`
+   on `:` and `/`; querying `.keyword` restored `1` hit. `05-ingest-elk.ps1`
+   now maps `policyArn` as `keyword` for new indices (recommended for the
+   `cloudtrail-aws` template, not applied to legacy indices due to lab guardrails).
 
 ## Problem
 
@@ -137,8 +143,9 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 
 ## What happened
 
-- Campaign: **5,654 events → 68 alerts** (R1 20, R2 48) = **8.5:1**.
-- Tuning: R2 **48 → 14** on the same 24h data (later split with R2a to avoid single-cradle FNs); R3 **0 → 4 sequences** after LogonType 3.
+- Historical campaign (report dated 2026-12-05; telemetry window `2026-12-04T02:00–03:05Z`, `4625=162`, `4104=530`, `4698=6`): **5,654 events → 68 alerts** (R1 20, R2 48) = **8.5:1**.
+- Historical tuning: R2 **48 → 14** over 24h (later split with R2a to avoid single-cradle FNs); R3 **0 → 4 sequences** after LogonType 3.
+- **Re-measured 2026-12-18 with current rules** (`2026-12-04T02:00–03:05Z` 65m campaign window via Kibana `rules/preview`): **R1 = 20**, **R1b = 0** (no cross-user spray in campaign), **R2 = 8** (burst threshold over 65m vs historical 14 over 24h / 48 per-event), **R2a = 48** (single-event cradles across the 8 clusters; `rules/R2a.ndjson` now configures 10m `host.name` `alert_suppression` to curb burst volume in scheduled runs, though `rules/preview` simulates invocations statelessly and still reports all 48 un-suppressed matches).
 - R3 caught the success **2.109 s** after the last failure in a clean run, and
   **637.58 s** in the run where Windows lockout policy intervened. Both runs are
   kept in the index.
@@ -150,8 +157,9 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 # Windows rules: JSON logic, sliding windows, Sigma match, NDJSON==EQL check (38 cases)
 powershell -File tests\run-windows-tests.ps1
 
-# Cloud rules: 10 CloudTrail rules, 69 positive/negative cases
+# Cloud rules: 10 CloudTrail rules, 69 positive/negative cases (Sigma + ELK)
 powershell -File cloud-aws\tests\run-tests.ps1
+powershell -File cloud-aws\tests\run-elastic-cloud-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 
 # Optional: run Windows rules against the live ELK lab (30 cases, not CI)
 powershell -File tests\elastic\run-elastic-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
@@ -199,10 +207,11 @@ and pull request.
   is omitted from R6b due to Task XML `xmlns`.
 - **R7 uses synthetic Sysmon EventID 10 fixtures** because SwiftOnSecurity omits
   LSASS `ProcessAccess` by default (mergeable fix in `lab/sysmon/`).
-- IAM inline-admin, CloudTrail event-selector, and new/updated cloud rules
-  beyond the original ELK snapshot were validated in the 69-case Sigma harness
-  (not re-run on temp ELK indices). Omitting a Management selector in
-  `advancedEventSelectors` and empty `PutInsightSelectors` remain out of scope.
+- All 10 cloud rules (69/69 cases) are validated on ELK temp indices via
+  `cloud-aws/tests/run-elastic-cloud-tests.ps1` (exact `sigma convert -t lucene --without-pipeline`
+  queries, test mapping mirroring `05-ingest-elk.ps1` with `policyArn: keyword`).
+  Omitting a Management selector in `advancedEventSelectors` and empty
+  `PutInsightSelectors` remain out of scope.
 - Terraform is **validated only** (`fmt -check`, `init -backend=false`,
   `validate`); `terraform apply` was not run.
 - Splunk SPL is **conversion-verified only** (22 blocks); Docker Desktop was not

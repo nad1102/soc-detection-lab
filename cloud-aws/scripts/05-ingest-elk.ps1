@@ -39,6 +39,8 @@ if (-not $indexExists) {
           properties = @{
             bucketPolicy = @{ type = "flattened" }
             policyDocument = @{ type = "keyword"; ignore_above = 32766 }
+            # wildcard on ARN requires keyword; dynamic text mapping splits on ':' and '/'
+            policyArn = @{ type = "keyword"; ignore_above = 2048 }
             eventSelectors = @{
               properties = @{
                 IncludeManagementEvents = @{ type = "boolean" }

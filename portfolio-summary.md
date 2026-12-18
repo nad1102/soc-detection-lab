@@ -17,8 +17,9 @@ rules, 69 positive/negative tests. Numbers below are measured, not estimated.
 - 10 Windows detections (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`, `R5`, `R6`, `R6b`, `R7`); `R5..R7` deployed NDJSON are EQL matching `rules.eql`.
 - 11 hunting queries: Q1 220 · Q2 79 · Q3 6 · Q4 503 · Q5 1 · Q6 19 (campaign; 25 total 4698) · Q7 4/2 · Q8 1/1;
   Q9/Q10/Q11 are rule-backed R6/R7/R2a queries (not 24h campaign counts).
-- Campaign: 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident (measured before R1 12m→10m alignment and R2a split).
-- Tuning: R2 48 → 14 (same 24h data, later paired with R2a for single-cradle coverage); R3 0 → 4 sequences after accepting LogonType 3.
+- Historical campaign (`2026-12-04T02:00–03:05Z`, reported 2026-12-05): 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident; historical tuning R2 48 → 14 (24h).
+- **Re-measured 2026-12-18 with current rules** (65m campaign window via Kibana `rules/preview`): **R1 = 20**, **R1b = 0**, **R2 = 8**, **R2a = 48** (`rules/R2a.ndjson` adds 10m `host.name` `alert_suppression` for scheduled execution, while stateless `rules/preview` still returns 48).
+- Tuning: R3 0 → 4 sequences after accepting LogonType 3.
 - R6b (Security 4698 `TaskContent`): matched **5 / 25** real lab 4698 events (**4 attack tasks + 1 deliberate lab noise task `\LAB_NOISE`**) and **0 / 20** built-in Windows tasks after removing the `http://` XML `xmlns` trap.
 - Gaps: 2.109 s clean logon; 637.58 s lockout.
 - 10 alerts traced end-to-end (4×R1, 3×R3, 2×R2, 1×R4).
@@ -31,11 +32,7 @@ rules, 69 positive/negative tests. Numbers below are measured, not estimated.
   StopLogging/DeleteTrail, CloudTrail trail security weakened (high), generic
   UpdateTrail (low), CloudTrail event selectors weakened (basic +
   `advancedEventSelectors`), and public S3 policy/ACL.
-- 69/69 positive/negative tests; **7 rules validated with real events** (admin
-  policy, access key, StopLogging, UpdateTrail / trail_weakened, ConsoleLogin,
-  and Root activity via real `attach-user-policy.json` executed as Root), 1 with
-  a real-event fixture plus an exact Sigma-to-Elastic converted query (S3 public
-  policy), and 2 with synthetic fixtures (IAM inline admin, event selectors).
+- **69/69** Sigma tests AND **69/69** ELK temp-index tests (`run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, test mapping mirroring `05-ingest-elk.ps1`); **7 rules validated with real events** (`ConsoleLogin`, `Root` activity, `CreateAccessKey`, `AttachUserPolicy`, `StopLogging`, `UpdateTrail`, `trail_weakened`), 1 with real fixture + ELK query (S3), and 2 with synthetic fixtures (IAM inline admin, event selectors).
 - Windows rules: **38/38** JSON logic fixtures, **30/30** live Elastic queries/EQL
   (R4 uses cardinality; the real New Terms engine is validated separately by
   `tests/elastic/run-new-terms-test.ps1`, 4 alerts and 3 negatives), and
@@ -64,9 +61,9 @@ rules, 69 positive/negative tests. Numbers below are measured, not estimated.
   empty `PutInsightSelectors`.
 - **R7 uses synthetic Sysmon EID 10 fixtures** because SwiftOnSecurity omits
   LSASS `ProcessAccess` by default (mergeable snippet in `lab/sysmon/`).
-- New/modified cloud rules (Root, `trail_weakened`, `CreatePolicy`/`NotAction`,
-  `advancedEventSelectors`, federated ConsoleLogin) are validated in the 69-case
-  Sigma harness; temp ELK validation was not re-run for them.
+- All 10 cloud rules (69/69 cases) are validated via `cloud-aws/tests/run-elastic-cloud-tests.ps1`
+  (test mapping mirrors `05-ingest-elk.ps1`, incl. `policyArn: keyword`; legacy
+  `cloudtrail-aws-main` requires `.keyword` for `Attach*Policy`).
 - Terraform is validated only; no `terraform apply` was run. Splunk SPL is
   conversion-only (22 blocks) because Docker was not running.
 - The trail was switched to single-region and stopped after capture.

@@ -5,16 +5,16 @@ ATT&CK IDs follow the current MITRE taxonomy used by sigma-cli 4.1.2
 
 | Technique | Tactic | Rule | Log source | Local test | ELK query | Gap |
 |---|---|---|---|---|---|---|
-| T1078.004 | Initial Access / Stealth | `aws_console_login_no_mfa.yml` | CloudTrail ConsoleLogin | **PASS real + us-east-1 fixture + SSO neg** | 1 | Federated roles excluded; rule is region-agnostic |
-| T1078.004 | Privilege Escalation | `aws_root_account_activity.yml` | CloudTrail `userIdentity.type: Root` | **PASS real (`attach-user-policy.json`) + synthetic pos + `AwsServiceEvent`/IAMUser neg** | Not run (Sigma-only) | Lab admin actions were executed as Root (`mfaAuthenticated: false`) |
-| T1098.001 | Persistence | `aws_iam_access_key_created.yml` | CloudTrail CreateAccessKey | **PASS real** (+ neg) | 3 | Event only in `us-east-1` lookup |
-| T1098.003 | Persistence / Privilege Escalation | `aws_iam_admin_policy_attached.yml` | CloudTrail Attach*Policy | **PASS real** (+ neg) | 1 | Admin ARN is matched with `endswith` |
-| T1685.002 | Defense Impairment | `aws_cloudtrail_stopped_or_deleted.yml` | CloudTrail StopLogging / DeleteTrail | **PASS real** (+ neg) | 1 | UpdateTrail handled by separate rules |
-| T1685.002 | Defense Impairment | `aws_cloudtrail_trail_weakened.yml` | CloudTrail UpdateTrail (security settings) | **PASS real (`update-trail-real.json`) + synthetic + `snsTopicName`-only neg** | Not run (Sigma-only) | Real event sets `isMultiRegionTrail: false`; ELK temp-index not re-run |
-| T1685.002 | Defense Impairment | `aws_cloudtrail_updated.yml` | CloudTrail UpdateTrail (generic, `level: low`) | **PASS real** (+ neg) | local real | Downgraded to `low`; high-fidelity rule is `trail_weakened` |
-| T1530 | Collection | `aws_s3_bucket_policy_public.yml` | CloudTrail PutBucketPolicy / PutBucketAcl / PublicAccessBlock | **PASS real fixture** (+ neg) | **PASS v2 converted query** (11; neg 0) | `bucketPolicy` flattened; raw string normalized by `05` |
-| T1098 | Persistence / Privilege Escalation | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicy / CreatePolicyVersion | **PASS synthetic** (7 pos / 5 neg) | Previous 4/0 only (not re-run for `CreatePolicy`/`NotAction`) | `policyDocument` must be keyword for regex; key order is not fixed |
-| T1685.002 | Defense Impairment | `aws_cloudtrail_event_selectors_modified.yml` | CloudTrail PutEventSelectors (basic + `advancedEventSelectors`) | **PASS synthetic** (5 pos / 3 neg) | Previous 2/0 only (not re-run for `advancedEventSelectors`) | Omitted Management selector (= absence) and empty `PutInsightSelectors` out of scope |
+| T1078.004 | Initial Access / Stealth | `aws_console_login_no_mfa.yml` | CloudTrail ConsoleLogin | **PASS real + us-east-1 fixture + SSO neg** | **PASS temp ELK** (5/5) + 1 real | Federated roles excluded; rule is region-agnostic |
+| T1078.004 | Privilege Escalation | `aws_root_account_activity.yml` | CloudTrail `userIdentity.type: Root` | **PASS real (`attach-user-policy.json`) + synthetic pos + `AwsServiceEvent`/IAMUser neg** | **PASS temp ELK** (6/6) | Lab admin actions were executed as Root (`mfaAuthenticated: false`) |
+| T1098.001 | Persistence | `aws_iam_access_key_created.yml` | CloudTrail CreateAccessKey | **PASS real** (+ neg) | **PASS temp ELK** (3/3) + 3 real | Event only in `us-east-1` lookup |
+| T1098.003 | Persistence / Privilege Escalation | `aws_iam_admin_policy_attached.yml` | CloudTrail Attach*Policy | **PASS real** (+ neg) | **PASS temp ELK** (4/4; `policyArn` keyword) + 1 real (`.keyword`) | Legacy `cloudtrail-aws-main` maps `policyArn` as `text` (`0` without `.keyword`, `1` with `.keyword`); `05` now maps `keyword` |
+| T1685.002 | Defense Impairment | `aws_cloudtrail_stopped_or_deleted.yml` | CloudTrail StopLogging / DeleteTrail | **PASS real** (+ neg) | **PASS temp ELK** (4/4) + 1 real | UpdateTrail handled by separate rules |
+| T1685.002 | Defense Impairment | `aws_cloudtrail_trail_weakened.yml` | CloudTrail UpdateTrail (security settings) | **PASS real (`update-trail-real.json`) + synthetic + `snsTopicName`-only neg** | **PASS temp ELK** (4/4) | Real event sets `isMultiRegionTrail: false` |
+| T1685.002 | Defense Impairment | `aws_cloudtrail_updated.yml` | CloudTrail UpdateTrail (generic, `level: low`) | **PASS real** (+ neg) | **PASS temp ELK** (4/4) + local real | Downgraded to `low`; high-fidelity rule is `trail_weakened` |
+| T1530 | Collection | `aws_s3_bucket_policy_public.yml` | CloudTrail PutBucketPolicy / PutBucketAcl / PublicAccessBlock | **PASS real fixture** (+ neg) | **PASS temp ELK** (20/20) + v2 (11; neg 0) | `bucketPolicy` flattened; raw string normalized by `05` |
+| T1098 | Persistence / Privilege Escalation | `aws_iam_inline_admin_policy.yml` | CloudTrail Put*Policy / CreatePolicy / CreatePolicyVersion | **PASS synthetic** (7 pos / 5 neg) | **PASS temp ELK** (12/12) | `policyDocument` must be keyword for regex; key order is not fixed |
+| T1685.002 | Defense Impairment | `aws_cloudtrail_event_selectors_modified.yml` | CloudTrail PutEventSelectors (basic + `advancedEventSelectors`) | **PASS synthetic** (5 pos / 3 neg) | **PASS temp ELK** (8/8) | Omitted Management selector (= absence) and empty `PutInsightSelectors` out of scope |
 
 ## S3 rule coverage detail
 
@@ -55,8 +55,13 @@ Tested: **7 rules validated with real AWS events** (`ConsoleLogin` no-MFA,
 `aws_cloudtrail_trail_weakened` via real `update-trail-real.json`), **1 rule**
 with a real fixture plus an ELK v2 converted query (S3 public policy), and
 **2 rules** with synthetic fixtures (IAM inline/custom admin, CloudTrail event
-selectors). All ten rules have positive and negative tests; the suite has **69
-cases** (20 S3 cases: 11 positive / 9 negative). Note: ELK temp-index validation
-was not re-run for the new or expanded cloud rules (`trail_weakened`, `Root`,
-`CreatePolicy`/`NotAction`, `advancedEventSelectors`, federated ConsoleLogin);
-those are Sigma-harness validated only.
+selectors). All ten rules have positive and negative tests; the Sigma suite has
+**69 cases** (20 S3 cases: 11 positive / 9 negative) and the ELK temp-index suite
+(`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline`
+queries, test mapping mirroring `05-ingest-elk.ps1`) also passed **69/69** (`remaining=0`).
+Note: existing immutable indices `cloudtrail-aws-main`/`current` map
+`requestParameters.policyArn` dynamically as `text`+`.keyword`, so the exact
+`--without-pipeline` Lucene query returns `0` on `cloudtrail-aws-main`, whereas
+`.keyword` returns `1` (the real `AttachUserPolicy` event). Recommendation: add
+`policyArn: keyword` to the `cloudtrail-aws` template or deploy with a `.keyword`
+field mapping (not applied to existing indices due to the lab guardrail).

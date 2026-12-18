@@ -17,6 +17,8 @@
 | Alerts created (R1+R2) | 68 |
 | Alerts / incident (8) | 8.5 |
 
+> **Erratum (2026-12-18):** The telemetry window is `2026-12-04T02:00–03:05Z`, verified on 2026-12-18 by counts `4625=162` / `4104=530` / `4698=6` (`5,673` total through `03:05Z`); this report was written on `2026-12-05`.
+
 ## 3. Alert tuning
 | Rule | Before | After | Change |
 |---|---:|---:|---|

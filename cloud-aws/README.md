@@ -34,18 +34,29 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_console_login_no_mfa.yml` | T1078.004 | PASS real event + us-east-1 fixture + federated SSO & MFA negatives |
 | `aws_root_account_activity.yml` | T1078.004 | PASS real Root event (`attach-user-policy.json`, `mfaAuthenticated: false`) + synthetic pos + `AwsServiceEvent`/IAMUser negatives |
 | `aws_iam_access_key_created.yml` | T1098.001 | PASS real `us-east-1` event + negative |
-| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative (tagged `persistence` + `privilege-escalation`) |
-| `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative |
-| `aws_cloudtrail_trail_weakened.yml` | T1685.002 | PASS real `UpdateTrail` (`isMultiRegionTrail: false`) + synthetic + `snsTopicName`-only & failed negatives |
-| `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative (downgraded to `low`; `trail_weakened` is the high-fidelity rule) |
-| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches) |
-| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 7 positive / 5 negative (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index not re-run after expansion |
-| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 5 positive / 3 negative (basic `ExcludeManagementEventSources` + `advancedEventSelectors`); ELK temp-index not re-run after expansion |
+| `aws_iam_admin_policy_attached.yml` | T1098.003 | PASS real event + negative (tagged `persistence` + `privilege-escalation`); ELK temp-index 4/4 (requires `policyArn` keyword) |
+| `aws_cloudtrail_stopped_or_deleted.yml` | T1685.002 | PASS real event + negative; ELK temp-index 4/4 |
+| `aws_cloudtrail_trail_weakened.yml` | T1685.002 | PASS real `UpdateTrail` (`isMultiRegionTrail: false`) + synthetic + `snsTopicName`-only & failed negatives; ELK temp-index 4/4 |
+| `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative (downgraded to `low`; `trail_weakened` is the high-fidelity rule); ELK temp-index 4/4 |
+| `aws_s3_bucket_policy_public.yml` | T1530 | PASS real fixture + ELK converted query (1 real match; 20 S3 cases: 11 positives / 9 negatives, 0 negative matches; ELK temp-index 20/20) |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS synthetic: 7 positive / 5 negative (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index 12/12 |
+| `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS synthetic: 5 positive / 3 negative (basic `ExcludeManagementEventSources` + `advancedEventSelectors`); ELK temp-index 8/8 |
 
-> **Lab finding:** Inspecting the real lab `attach-user-policy.json` fixture
-> showed that lab admin actions were performed using `userIdentity.type: Root`
+> **Lab finding (Root activity):** Inspecting the real lab `attach-user-policy.json`
+> fixture showed that lab admin actions were performed using `userIdentity.type: Root`
 > (`mfaAuthenticated: false`) — the exact operational risk
 > `aws_root_account_activity.yml` is designed to catch.
+>
+> **Lab finding (`policyArn` dynamic `text` mapping):** Running exact
+> `sigma convert -t lucene --without-pipeline` queries against existing
+> `cloudtrail-aws-main` / `cloudtrail-aws-current` returned `0` hits for
+> `aws_iam_admin_policy_attached.yml` (`raw_count=0`), because dynamic mapping
+> stores `requestParameters.policyArn` as `text` (splitting on `:` and `/`)
+> plus `.keyword`; querying `requestParameters.policyArn.keyword` restored the
+> real match (`keyword_count=1`). `05-ingest-elk.ps1` now maps `policyArn` as
+> `keyword` for new indices. Recommendation: add `policyArn` `keyword` to the
+> `cloudtrail-aws` template or deploy with a `.keyword` field mapping (not
+> applied to existing indices due to the lab guardrail).
 
 **ATT&CK version note:** Sigma's validator (sigma-cli 4.1.2 / ATT&CK 20.1) uses
 the current MITRE taxonomy. In ATT&CK 20.1 the old `T1562.008` ("Disable Cloud
@@ -117,15 +128,20 @@ out of scope because Sigma cannot reliably express absence/empty arrays.
 ## How to run
 
 ```powershell
-# from the cloud-aws directory
+# from the cloud-aws directory (Sigma harness, 69 cases)
 powershell -File tests\run-tests.ps1
+
+# live Elastic validation across all 10 rules (69 cases, mirrors 05-ingest-elk.ps1)
+powershell -File tests\run-elastic-cloud-tests.ps1 -Elastic "http://192.168.12.3:9200" -CredFile "D:\HyperV\cred.txt"
 ```
 
-The test runner resolves the repo root from `$PSScriptRoot`; it does not depend
+The Sigma test runner resolves the repo root from `$PSScriptRoot`; it does not depend
 on `D:\Ryan`. Set `SIGMA_CLI` if `sigma` is not on PATH. It runs **69 positive
-and negative cases** and exits non-zero on failure. GitHub Actions validates the
-Sigma rules and runs the same suite on every push and pull request
-(`.github/workflows/detections.yml`).
+and negative cases** and exits non-zero on failure. `tests/run-elastic-cloud-tests.ps1`
+runs all **69 cases** against live Elastic using `sigma convert -t lucene --without-pipeline`
+and a temp-index mapping mirroring `05-ingest-elk.ps1` (**69/69 PASS**,
+`remaining=0`). GitHub Actions validates the Sigma rules and runs the offline
+suite on every push and pull request (`.github/workflows/detections.yml`).
 
 ## Evidence
 
@@ -150,10 +166,11 @@ Sigma rules and runs the same suite on every push and pull request
   types (`AssumedRole`, `FederatedUser`, `SAMLUser`, `WebIdentityUser`). The
   real event was recorded in `ap-southeast-2` (trail home region), while the
   synthetic fixture uses `us-east-1`.
-- ELK temp-index validation was **not** re-run for the newly added/expanded
-  cloud rules (`trail_weakened`, `aws_root_account_activity`, `CreatePolicy`/`NotAction`,
-  `advancedEventSelectors`, federated ConsoleLogin); those are validated in the
-  69-case Sigma harness only.
+- All 10 cloud rules (69/69 cases) are validated via ELK temp-index testing
+  (`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline`
+  queries, test mapping mirroring `05-ingest-elk.ps1`). Existing immutable
+  indices `cloudtrail-aws-main`/`current` map `policyArn` dynamically as `text`+`.keyword`,
+  so `--without-pipeline` returns 0 on those legacy indices unless `.keyword` is used.
 - The original snapshot `cloudtrail-aws-2026.12` dropped `bucketPolicy` because
   of a mapping conflict. The fixed main index `cloudtrail-aws-2026.12-main`
   (87 docs) and validation v2 (87 docs) both map it as `flattened`.

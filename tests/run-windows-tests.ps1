@@ -8,7 +8,7 @@ if (-not $Sigma) { $Sigma = "sigma" }
 $fixtures = Join-Path $PSScriptRoot "windows"
 $rules = Join-Path (Join-Path $Root "detections") "sigma"
 $ndjsonRules = Join-Path $Root "rules"
-$eqlPath = Join-Path (Join-Path $Root "detections") "elastic\rules.eql"
+$eqlPath = Join-Path (Join-Path (Join-Path $Root "detections") "elastic") "rules.eql"
 $fail = 0
 $pass = 0
 
