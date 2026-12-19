@@ -39,7 +39,7 @@ real fixtures, synthetic edge cases and Elastic.
 | `aws_cloudtrail_trail_weakened.yml` | T1685.002 | PASS real `UpdateTrail` (`isMultiRegionTrail: false`) + synthetic + `snsTopicName`-only & failed negatives; ELK temp-index 4/4 |
 | `aws_cloudtrail_updated.yml` | T1685.002 | PASS real event + negative (downgraded to `low`; `trail_weakened` is the high-fidelity rule); ELK temp-index 4/4 |
 | `aws_s3_bucket_policy_public.yml` | T1530 | PASS real S3 policy + real `PutBucketPublicAccessBlock` & `DeleteBucketPublicAccessBlock` + ELK converted query (22 S3 cases: 13 positives / 9 negatives, 0 negative matches; ELK temp-index 22/22) |
-| `aws_iam_inline_admin_policy.yml` | T1098 | PASS real `PutUserPolicy` (`us-east-1`, `13/13` cases) + synthetic (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index 13/13 |
+| `aws_iam_inline_admin_policy.yml` | T1098 | PASS real `PutUserPolicy` (`us-east-1`, `12/12` cases) + synthetic (`CreatePolicy`, `*:*`, `NotAction`, reordered keys); ELK temp-index 12/12 |
 | `aws_cloudtrail_event_selectors_modified.yml` | T1685.002 | PASS real `PutEventSelectors` (`ap-southeast-2` camelCase, `9/9` cases) + synthetic PascalCase/`advancedEventSelectors`; ELK temp-index 9/9 |
 
 > **Lab finding (Root activity):** Inspecting the real lab `attach-user-policy.json`
