@@ -1,10 +1,12 @@
 # Cloud investigation 01 - AWS CloudTrail sandbox
 
-> **2026-12-18 update:** This report documents the initial 2026-12-07/08 capture (8 rules, 51 tests). The cloud suite now covers **10 Sigma rules and 76/76 Sigma + ELK temp-index tests** (all 10 rules backed by real AWS events/fixtures, including real `PutBucketPublicAccessBlock` & `DeleteBucketPublicAccessBlock` telemetry). See `../README.md` and `../coverage.md` for current totals.
+> **Note (2026-12-18):** This report documents the initial 2026-12-07/08 capture (8 rules, 51 tests).
+> The cloud suite now covers **10 Sigma rules and 76/76 Sigma + ELK tests**, all backed by real AWS events or fixtures.
+> See [`../README.md`](../README.md) and [`../coverage.md`](../coverage.md) for current totals.
 
 ## Summary
 
-ATT&CK behaviours were executed in an AWS sandbox (S1-S5, plus S1b for a second
+ATT&CK behaviors were executed in an AWS sandbox (S1-S5, plus S1b for a second
 access key). CloudTrail delivered 55 records to S3, 38 records via
 `lookup-events` fallback, and 3 `CreateAccessKey` records from the `us-east-1`
 lookup. After deduplication by `eventID`, 85 unique documents were indexed into

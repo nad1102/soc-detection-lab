@@ -57,7 +57,7 @@ aws sts get-caller-identity --profile soclab-sandbox --query Account --output te
 - Store logs in a private S3 bucket with Block Public Access, versioning and a
   short lifecycle rule.
 
-## 3. Simulate behaviours
+## 3. Simulate behaviors
 
 Use a dedicated test user/role and a test bucket. Do not use production
 identities.

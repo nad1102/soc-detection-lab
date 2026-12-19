@@ -1,4 +1,4 @@
-# R4 New Terms engine — live validation (2026-12-09)
+# R4 New Terms engine: live validation (2026-12-09)
 
 The main 23-case Elastic suite uses country cardinality for R4 because it runs in
 seconds and does not depend on the detection-engine scheduler. This is a separate
@@ -39,8 +39,8 @@ It also asserts:
 
 - no alert for `nt-failed-only@example.test` (failed login ignored);
 - only one alert for the repeated `nt-same` VN term;
-- **no alert for `nt-existing@example.test|VN` at T-2 minutes** — the historical
-  T-2 days baseline suppresses it. This is the core New Terms behaviour that the
+- **no alert for `nt-existing@example.test|VN` at T-2 minutes**: the historical
+  T-2 days baseline suppresses it. This is the core New Terms behavior that the
   cardinality test cannot prove.
 
 Observed output:

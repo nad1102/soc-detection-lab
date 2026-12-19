@@ -1,4 +1,4 @@
-# Terraform — CloudTrail detection sandbox
+# Terraform: CloudTrail detection sandbox
 
 This module describes the same AWS sandbox used by
 `../scripts/02-cloudtrail-setup.ps1`:

@@ -1,29 +1,72 @@
 # Changelog
 
-## 2026-12-18 — P0/P1 public-release hardening & real S3 PublicAccessBlock telemetry
+## 2026-12-18: P0/P1 public-release hardening and real S3 PublicAccessBlock telemetry
 
-- **Real S3 PublicAccessBlock telemetry (`aws_s3_bucket_policy_public.yml`, `cloud-aws/tests/fixtures/`)**: created and immediately cleaned up a temporary bucket in `ap-southeast-2`, captured redacted real `PutBucketPublicAccessBlock` (`put-bucket-public-access-block-disabled-real.json`) and `DeleteBucketPublicAccessBlock` (`delete-bucket-public-access-block-real.json`) events, confirmed `PublicAccessBlockConfiguration` is PascalCase with boolean values and bucket deletion is `DeleteBucketPublicAccessBlock` (whereas account-level is `s3control.amazonaws.com` `PutPublicAccessBlock`/`DeletePublicAccessBlock`), and updated the Sigma rule, synthetic fixtures, `05-ingest-elk.ps1`, `detections/splunk/queries.spl`, and both cloud suites (`76/76` Sigma & ELK).
-- **Root `invokedBy`, `05-ingest-elk.ps1`, Terraform & CI (`aws_root_account_activity.yml`, `main.tf`, `.github/workflows/detections.yml`)**: added `userIdentity.invokedBy|exists: true` exclusion (+ `root-invoked-by-service.json`), added camelCase `eventSelectors` and `PublicAccessBlockConfiguration` mappings in `05-ingest-elk.ps1`, enabled `enable_log_file_validation = true` + `DenyInsecureTransport` (`aws:SecureTransport = "false"`) in `cloud-aws/terraform/main.tf` (`terraform fmt -check` & `validate` pass), pinned `sigma-cli==4.1.2` with `--fail-on-error --fail-on-issues` in CI, and eliminated PowerShell 5.1 `NativeCommandError` stderr noise in `cloud-aws/tests/run-tests.ps1`.
-- **Windows rules, NDJSON windows/suppression, KQL & Sysmon docs (`R1b-failed-logon-network.yml`, `rules/*.ndjson`, `detections/kql/queries.kql`, `lab/sysmon/README.md`)**: split out `R1b-failed-logon-network.yml` excluding empty/`-`/loopback IPs, removed dead `name` and added machine-account exclusion in `R3-fail-then-success.yml`, added `"R3"` to the `NDJSON == rules.eql` check (`40/40` Windows JSON), aligned `R2.ndjson` (`from: now-5m`, `group_by: ["host.name"]`), set `R5..R7.ndjson` `from: now-6m`, added UUIDs/`enabled: true`/`alert_suppression` across `R1`/`R1b`/`R2a`/`R6b`, preserved configured `"from"` in `run-rule-preview-tests.ps1` (`24/24` Kibana preview), excluded lowercase `system32` paths in KQL Q10, corrected the `0x1f3fff` explanation and documented `svchost.exe` sensor blind spot + `CallTrace` triage in `lab/sysmon/README.md`, and added MIT `LICENSE`.
+Real S3 PublicAccessBlock telemetry (`aws_s3_bucket_policy_public.yml`, `cloud-aws/tests/fixtures/`):
+- Created and immediately cleaned up a temporary bucket in `ap-southeast-2` to capture redacted real `PutBucketPublicAccessBlock` and `DeleteBucketPublicAccessBlock` events.
+- Saved `put-bucket-public-access-block-disabled-real.json` and `delete-bucket-public-access-block-real.json`.
+- Confirmed `PublicAccessBlockConfiguration` uses PascalCase booleans and bucket deletion logs `DeleteBucketPublicAccessBlock` (account-level uses `s3control.amazonaws.com`).
+- Updated the Sigma rule, synthetic fixtures, `05-ingest-elk.ps1`, `detections/splunk/queries.spl`, and both cloud test suites (**76/76** Sigma and ELK).
 
-## 2026-12-18 — live Sysmon EID 10 & 10/10 real AWS CloudTrail telemetry
+Root `invokedBy`, `05-ingest-elk.ps1`, Terraform, and CI:
+- Added `userIdentity.invokedBy|exists: true` exclusion and `root-invoked-by-service.json` to `aws_root_account_activity.yml`.
+- Added camelCase `eventSelectors` and `PublicAccessBlockConfiguration` mappings in `05-ingest-elk.ps1`.
+- Enabled `enable_log_file_validation = true` and `DenyInsecureTransport` (`aws:SecureTransport = "false"`) in `cloud-aws/terraform/main.tf` (`fmt -check` and `validate` pass).
+- Pinned `sigma-cli==4.1.2` with `--fail-on-error --fail-on-issues` in `.github/workflows/detections.yml`.
+- Removed PowerShell 5.1 `NativeCommandError` stderr noise from `cloud-aws/tests/run-tests.ps1`.
 
-- **R7 live Sysmon EID 10 (`vm-soclab-win01`, `tests/windows/R7-positive.jsonl`, `lab/sysmon/README.md`)**: snapshotted `vm-soclab-win01` (`snap-pre-eid10`), applied `sysmon-lsass-processaccess.xml` to `C:\lab\sysmonconfig-with-eid10.xml`, generated benign built-in Windows handle diagnostics, verified **4/6** live Winlogbeat/Elastic `_eql/search` hits on `winlogbeat-8.17.0-2026.12.18`, and added the real `tasklist.exe` (`GrantedAccess: 0x1fffff`) event to `R7-positive.jsonl` (`38/38` Windows, `30/30` ELK Windows, `17/17` Kibana preview).
-- **All 10 AWS CloudTrail rules backed by real AWS telemetry (`73/73` Sigma & ELK)**: captured redacted real events for Root `ConsoleLogin` (`us-west-2`, `MFAUsed: Yes`), `PutUserPolicy` inline admin (`us-east-1`), and `PutEventSelectors` ReadOnly (`ap-southeast-2`); discovered real CloudTrail `PutEventSelectors` emits camelCase (`readWriteType`, `includeManagementEvents`, `excludeManagementEventSources`) vs PascalCase in synthetic fixtures, updated `aws_cloudtrail_event_selectors_modified.yml` and `detections/splunk/queries.spl` to match both, and upgraded ATT&CK Navigator techniques `T1003.001` and `T1098` to green (`#1b5e20`).
+Windows rules, NDJSON windows, KQL, and Sysmon docs:
+- Split out `R1b-failed-logon-network.yml` to exclude empty, `-`, and loopback IPs.
+- Removed a dead `name` field and excluded machine accounts (`*$`) in `R3-fail-then-success.yml`.
+- Added `"R3"` to the `NDJSON == rules.eql` check (**40/40** Windows JSON pass).
+- Aligned `R2.ndjson` (`from: now-5m`, `group_by: ["host.name"]`) and set `R5..R7.ndjson` to `from: now-6m`.
+- Added UUIDs, `enabled: true`, and `alert_suppression` across `R1`, `R1b`, `R2a`, and `R6b`.
+- Preserved configured `from` values in `run-rule-preview-tests.ps1` (**24/24** Kibana preview pass).
+- Excluded lowercase `system32` paths in KQL Q10.
+- Fixed the `0x1f3fff` explanation and documented the `svchost.exe` sensor blind spot plus `CallTrace` triage in `lab/sysmon/README.md`.
+- Added an MIT `LICENSE`.
 
-## 2026-12-18 — review fixes
+## 2026-12-18: live Sysmon EID 10 and 10/10 real AWS CloudTrail telemetry
 
-- **R2 / R2a split (`R2a-powershell-cradle-amsi.yml`, `rules/R2a.ndjson`)**: closed the single-event false negative where 1-block download cradles fell below R2's 3-per-host/5m burst threshold; added `Invoke-Expression`, `DownloadFile`, `Net.WebClient`, `Invoke-WebRequest`, `Invoke-RestMethod`, `Start-BitsTransfer`, and AMSI tampering coverage; moved `from` to `now-7m`.
-- **R2 / R2a KQL analyzer fix (`rules/R2.ndjson`, `rules/R2a.ndjson`, `queries.kql`)**: switched dotted/colon PowerShell terms (`*downloadstring*`, `*net.webclient*`, `*amsiinitfailed*`) to KQL wildcards while keeping phrase matching for hyphenated cmdlets (`"Invoke-Expression"`), fixing compound-token misses on `message`.
-- **R1 / R1b (`R1-brute-force.yml`, `correlations.yml`, `rules/R1.ndjson`, `rules/R1b.ndjson`)**: aligned R1 Elastic lookback (`now-12m` -> `now-10m`), excluded machine accounts (`*$`), and added R1b password-spray rule (`>= 5` distinct users per IP / 10m).
-- **R5 extended coverage (`R5-office-child-shell.yml`, `rules/R5.ndjson`)**: added `OUTLOOK.EXE`, `POWERPNT.EXE`, `MSACCESS.EXE` parents and `pwsh.exe`, `cscript.exe`, `wmic.exe`, `msbuild.exe`, `schtasks.exe` children; documented `WmiPrvSE.exe` WMI-macro gap and `now-10y` lab-only replay lookback.
-- **R6 / R6b (`R6-scheduled-task-creation.yml`, `R6b-scheduled-task-created-4698.yml`, `rules/R6b.ndjson`)**: added `-create`, `%TEMP%`, `%PUBLIC%` to R6; added R6b (Security 4698 `TaskContent`) to catch `Register-ScheduledTask`/COM tasks; omitted `http://`/`https://` after live testing proved `xmlns="http://schemas.microsoft.com/..."` caused 25/25 FPs (5/25 real lab hits without `http://`).
-- **R7 masquerade-proof exclusions & Sysmon snippet (`R7-lsass-memory-access.yml`, `lab/sysmon/`)**: replaced suffix `\svchost.exe` exclusions with full paths (`C:\Windows\System32\...` and Defender directories) so `C:\Users\Public\svchost.exe` triggers; documented why SwiftOnSecurity omitted EID 10 and provided `lab/sysmon/sysmon-lsass-processaccess.xml`.
-- **Deployed == tested EQL + Kibana preview (`rules/R5..R7.ndjson`, `run-windows-tests.ps1`, `run-elastic-tests.ps1`, `run-rule-preview-tests.ps1`)**: converted R5–R7 NDJSON to EQL matching `rules.eql`, added CI equality checks, removed `.ToLowerInvariant()` from Elastic tests, and added Kibana `rules/preview` harness + Tier-1 `note` triage guides to all 10 NDJSON rules.
-- **R3 / R4 documentation (`R3-fail-then-success.yml`, `R4-new-country.yml`, `mapping.md`)**: documented R3 case-sensitive `sequence by TargetUserName` + `IpAddress "-"` caveats and R4 mixed Sentinel/Graph schema + 30d cold-start FP.
-- **AWS IAM inline/custom policy (`aws_iam_inline_admin_policy.yml`)**: added `CreatePolicy` (closing the `CreatePolicy` + `AttachUserPolicy` gap), `*:*`, and `NotAction` support; added `attack.privilege-escalation` tag to `aws_iam_admin_policy_attached.yml`.
-- **AWS CloudTrail selectors & trail weakening (`aws_cloudtrail_event_selectors_modified.yml`, `aws_cloudtrail_trail_weakened.yml`, `aws_cloudtrail_updated.yml`)**: added `ExcludeManagementEventSources` and `advancedEventSelectors` coverage; added high-fidelity `trail_weakened` rule and downgraded noisy generic `UpdateTrail` to `low`.
-- **AWS Root activity & SSO no-MFA FP (`aws_root_account_activity.yml`, `aws_console_login_no_mfa.yml`, `aws_s3_bucket_policy_public.yml`)**: added root-activity rule validated against real lab `attach-user-policy.json` (executed as Root); excluded federated SSO identity types from `ConsoleLogin` no-MFA; prioritized `Condition`-constrained public policy FP in S3 docs.
-- **ELK Cloud 69/69 & `policyArn` keyword mapping (`cloud-aws/tests/run-elastic-cloud-tests.ps1`, `05-ingest-elk.ps1`)**: validated all 10 cloud rules (69/69) against live Elastic using `sigma convert -t lucene --without-pipeline`; discovered dynamic `text` mapping on `requestParameters.policyArn` misses `Attach*Policy` on legacy `cloudtrail-aws-main` (`raw_count=0`, `keyword_count=1`) and added `policyArn: keyword` to `05-ingest-elk.ps1`.
-- **Campaign re-measure & R2a suppression (`2026-12-04T02:00–03:05Z`, `rules/R2a.ndjson`)**: re-evaluated current `R1`/`R1b`/`R2`/`R2a` via Kibana `rules/preview` over the 65-minute campaign window (`R1=20`, `R1b=0`, `R2=8`, `R2a=48`); added 10m `host.name` `alert_suppression` to `rules/R2a.ndjson` (accepted by 17/17 preview tests; stateless `rules/preview` still reports 48 across intervals).
-- **Splunk live attempt (`detections/splunk/README.md`)**: started `com.docker.service` and Docker Desktop, but the daemon did not come up within 5 minutes on Windows Server 2022; stopped Docker and recorded the block.
+R7 live Sysmon EID 10 (`vm-soclab-win01`, `tests/windows/R7-positive.jsonl`, `lab/sysmon/README.md`):
+- Snapshotted `vm-soclab-win01` (`snap-pre-eid10`) and applied `sysmon-lsass-processaccess.xml` to `C:\lab\sysmonconfig-with-eid10.xml`.
+- Generated benign built-in Windows handle diagnostics and verified **4/6** live `_eql/search` hits on `winlogbeat-8.17.0-2026.12.18`.
+- Added the real `tasklist.exe` (`GrantedAccess: 0x1fffff`) event to `R7-positive.jsonl` (38/38 Windows, 30/30 ELK Windows, 17/17 Kibana preview at that milestone).
+
+AWS CloudTrail real telemetry (73/73 Sigma and ELK at that milestone):
+- Captured redacted real events for Root `ConsoleLogin` (`us-west-2`, `MFAUsed: Yes`), `PutUserPolicy` inline admin (`us-east-1`), and `PutEventSelectors` ReadOnly (`ap-southeast-2`).
+- Confirmed real `PutEventSelectors` emits camelCase (`readWriteType`, `includeManagementEvents`, `excludeManagementEventSources`) vs. PascalCase in synthetic fixtures.
+- Updated `aws_cloudtrail_event_selectors_modified.yml` and `detections/splunk/queries.spl` to match both casings.
+- Upgraded ATT&CK Navigator techniques `T1003.001` and `T1098` to green (`#1b5e20`).
+
+## 2026-12-18: review fixes
+
+Windows detections and harness:
+- Split `R2a-powershell-cradle-amsi.yml` (`rules/R2a.ndjson`) out of R2 so single-event download cradles no longer fall below the 3/host/5m burst threshold.
+  Added `Invoke-Expression`, `DownloadFile`, `Net.WebClient`, `Invoke-WebRequest`, `Invoke-RestMethod`, `Start-BitsTransfer`, and AMSI tamper coverage (`from: now-7m`).
+- Switched dotted and colon PowerShell terms (`*downloadstring*`, `*net.webclient*`, `*amsiinitfailed*`) to KQL wildcards in `R2.ndjson`, `R2a.ndjson`, and `queries.kql`.
+  Kept phrase matching for hyphenated cmdlets like `"Invoke-Expression"` to fix compound-token misses on `message`.
+- Aligned R1 Elastic lookback (`now-12m` -> `now-10m`), excluded machine accounts (`*$`), and added `R1b` password-spray (`>= 5` distinct users per IP / 10m).
+- Expanded `R5-office-child-shell.yml` with `OUTLOOK.EXE`, `POWERPNT.EXE`, `MSACCESS.EXE` parents and `pwsh.exe`, `cscript.exe`, `wmic.exe`, `msbuild.exe`, `schtasks.exe` children.
+  Documented the `WmiPrvSE.exe` WMI-macro gap and `now-10y` lab replay lookback.
+- Added `-create`, `%TEMP%`, and `%PUBLIC%` to R6, and added `R6b` (Security 4698 `TaskContent`) to catch `Register-ScheduledTask`/COM tasks.
+  Dropped `http://`/`https://` from R6b after live testing showed `xmlns="http://schemas.microsoft.com/..."` caused 25/25 FPs (5/25 real lab hits without it).
+- Replaced suffix `\svchost.exe` exclusions in R7 with full paths (`C:\Windows\System32\...` and Defender directories) so `C:\Users\Public\svchost.exe` alerts.
+  Added `lab/sysmon/sysmon-lsass-processaccess.xml` and documented why SwiftOnSecurity omits EID 10.
+- Converted `rules/R5..R7.ndjson` to EQL matching `rules.eql`, added CI equality checks, and dropped `.ToLowerInvariant()` from Elastic tests.
+  Added Kibana `rules/preview` tests and Tier-1 `note` triage guides to all 10 NDJSON rules.
+- Documented R3 case-sensitive `sequence by TargetUserName` and `IpAddress "-"` caveats, plus R4 mixed Sentinel/Graph schema and 30d cold-start FP in `mapping.md`.
+
+AWS detections and lab checks:
+- Added `CreatePolicy` (closing `CreatePolicy` + `AttachUserPolicy`), `*:*`, and `NotAction` support to `aws_iam_inline_admin_policy.yml`.
+  Added `attack.privilege-escalation` tag to `aws_iam_admin_policy_attached.yml`.
+- Added `ExcludeManagementEventSources` and `advancedEventSelectors` coverage to `aws_cloudtrail_event_selectors_modified.yml`.
+  Added high-fidelity `aws_cloudtrail_trail_weakened.yml` and downgraded generic `UpdateTrail` to `low`.
+- Added `aws_root_account_activity.yml` (validated against real lab `attach-user-policy.json`), excluded federated SSO types from `ConsoleLogin` no-MFA, and noted `Condition`-constrained S3 FP risk.
+- Validated all 10 cloud rules (69/69 at that milestone) against live Elastic using `sigma convert -t lucene --without-pipeline` in `cloud-aws/tests/run-elastic-cloud-tests.ps1`.
+  Found dynamic `text` mapping on `requestParameters.policyArn` misses `Attach*Policy` on legacy `cloudtrail-aws-main` (`raw_count=0`, `keyword_count=1`); added `policyArn: keyword` to `05-ingest-elk.ps1`.
+
+Re-measurement and Splunk attempt:
+- Re-evaluated `R1`, `R1b`, `R2`, and `R2a` via Kibana `rules/preview` over `2026-12-04T02:00–03:05Z` (`R1=20`, `R1b=0`, `R2=8`, `R2a=48`).
+  Added 10m `host.name` `alert_suppression` to `rules/R2a.ndjson` (17/17 preview tests at that milestone; stateless `rules/preview` still reports 48).
+- Tried starting Docker Desktop on Windows Server 2022 for live Splunk testing; the daemon did not come up within 5 minutes, so Docker was stopped and the block recorded in `detections/splunk/README.md`.

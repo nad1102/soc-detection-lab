@@ -1,4 +1,4 @@
-# Report 3 — Detection campaign and alert tuning (2026-12-05)
+# Report 3: Detection campaign and alert tuning (2026-12-05)
 
 ## 1. Campaign setup
 - 8 local accounts `lab_a1..lab_a8` (non-admin), 3 test clusters on a1/a2/a3.

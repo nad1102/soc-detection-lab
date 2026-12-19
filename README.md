@@ -1,4 +1,4 @@
-# SOC Detection Lab — Elastic 8.17
+# SOC Detection Lab (Elastic 8.17)
 
 Lab-only detection engineering: 5 Windows scenarios (10 rules), 10 AWS CloudTrail
 rules, 11 hunting queries, a scripted campaign, alert tuning, and 10 end-to-end
@@ -25,46 +25,49 @@ sets** (dataset-based validation); images were not renamed or recompressed.
 
 ## Engineering stories
 
-1. **R3 missed SMB brute force (`LogonType 3`):** Initial R3 only matched
-   `LogonType 10` (RDP), producing 0 sequences in a Windows lab where lateral
-   logons are predominantly type 3 (SMB). Adding `"3"` alongside `"10"` moved
-   R3 from **0 → 4 sequences**.
-2. **The Sigma `Principal: '*'` wildcard trap:** Unescaped `Principal: '*'`
-   acts as a Sigma wildcard and matched CloudTrail's own service-principal bucket
-   policy. Escaping to literal `'\*'`, requiring `Effect: Allow`, and adding a
-   Principal-adjacent raw-string regex eliminated the FP across 20 S3 tests.
-3. **R2's burst threshold hid single-event download cradles:** Retuning R2 from
-   per-event alerting to 3 blocks/host/5m dropped campaign volume from
-   **48 → 14 alerts**, but a real `IEX (New-Object Net.WebClient).DownloadString(...)`
-   cradle emits only **1** EventID 4104 block and fell below the threshold. Split
-   into **R2a** (single-event high-confidence cradle + AMSI tamper) and **R2**
-   (burst rule for weaker standalone signals with `now-5m` lookback).
-4. **Elasticsearch `standard` analyzer compound-token misses:** `_analyze` and
-   Kibana `rules/preview` showed `standard` tokenizes `$wc.DownloadString`,
-   `System.Net.WebClient`, and `$env:amsiInitFailed` as single compound tokens
-   (`wc.downloadstring`, `system.net.webclient`, `env:amsiinitfailed`), causing
-   plain KQL phrase queries to return **0 alerts** for R2 and **2/3** for R2a.
-   Switching dotted/colon terms to KQL wildcards while keeping phrases for
-   hyphenated cmdlets (`"Invoke-Expression"`) passed all 24 Kibana preview cases.
-5. **The R6b `http://` XML namespace trap:** Adding `'http://'` to EventID 4698
-   `TaskContent` triggered **25/25 (100%) FPs** on real `winlogbeat-*` logs
-   because every Task Scheduler XML begins with
-   `xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"`. Removing
-   `http://`/`https://` yielded **5/25 real hits** (4 attack tasks + 1
+1. R3 missed SMB brute force (`LogonType 3`):
+   The first version of R3 only matched `LogonType 10` (RDP), which returned 0
+   sequences in a lab where lateral logons are mostly type 3 (SMB). Adding `"3"`
+   alongside `"10"` moved R3 from **0 → 4 sequences**.
+2. Sigma `Principal: '*'` wildcard trap:
+   Unescaped `Principal: '*'` works as a wildcard in Sigma, so it matched
+   CloudTrail's own service-principal bucket policy. Escaping it to literal
+   `'\*'`, requiring `Effect: Allow`, and adding a Principal-adjacent raw-string
+   regex cleared the false positive across 20 S3 tests.
+3. R2 burst threshold hid single-event download cradles:
+   Moving R2 from per-event alerting to 3 blocks/host/5m dropped campaign volume
+   from **48 → 14 alerts**, but a single `IEX (New-Object Net.WebClient).DownloadString(...)`
+   cradle only logs **1** EventID 4104 block and got skipped. I split out **R2a**
+   for single-event cradles and AMSI tampering, keeping **R2** as a burst rule
+   for weaker standalone signals (`now-5m` lookback).
+4. Elasticsearch `standard` analyzer compound-token misses:
+   `_analyze` and Kibana `rules/preview` showed `standard` keeps
+   `$wc.DownloadString`, `System.Net.WebClient`, and `$env:amsiInitFailed` as
+   single compound tokens (`wc.downloadstring`, `system.net.webclient`,
+   `env:amsiinitfailed`). Plain KQL phrase queries returned **0 alerts** for R2
+   and **2/3** for R2a. Switching dotted and colon terms to KQL wildcards, while
+   keeping phrases for hyphenated cmdlets like `"Invoke-Expression"`, passed all
+   24 Kibana preview cases.
+5. R6b `http://` XML namespace trap:
+   Adding `'http://'` to EventID 4698 `TaskContent` caused **25/25 (100%) FPs**
+   on real `winlogbeat-*` logs because every Task Scheduler XML starts with
+   `xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"`. Dropping
+   `http://`/`https://` brought it to **5/25 real hits** (4 attack tasks + 1
    deliberate lab noise task `\LAB_NOISE`) and **0/20** built-in Windows tasks.
-6. **AWS `policyArn` dynamic `text` mapping:** Exact `sigma convert -t lucene --without-pipeline`
-   returned `0` hits for `aws_iam_admin_policy_attached.yml` on legacy
-   `cloudtrail-aws-main` because dynamic mapping splits `arn:aws:iam::aws:policy/AdministratorAccess`
-   on `:` and `/`; querying `.keyword` restored `1` hit. `05-ingest-elk.ps1`
-   now maps `policyArn` as `keyword` for new indices (recommended for the
-   `cloudtrail-aws` template, not applied to legacy indices due to lab guardrails).
+6. AWS `policyArn` dynamic `text` mapping:
+   Exact `sigma convert -t lucene --without-pipeline` returned `0` hits for
+   `aws_iam_admin_policy_attached.yml` on legacy `cloudtrail-aws-main` because
+   dynamic mapping splits `arn:aws:iam::aws:policy/AdministratorAccess` on `:`
+   and `/`. Querying `.keyword` restored `1` hit. `05-ingest-elk.ps1` now maps
+   `policyArn` as `keyword` for new indices (recommended for the `cloudtrail-aws`
+   template, not applied to legacy indices due to lab guardrails).
 
 ## Problem
 
 - Rules must fire on real events and be explainable, not just return rows.
 - Alert volume must be usable: the first campaign hit 8.5 alerts per incident.
 - Windows logons are mostly type 3, so a type-10-only R3 misses SMB brute force.
-- No Entra tenant: scenario 3 needs public telemetry plus a labelled synthetic fixture.
+- No Entra tenant: scenario 3 needs public telemetry plus a labeled synthetic fixture.
 
 ## What I built
 
@@ -145,7 +148,10 @@ Elastic 8.17; scenarios 1/2/5 self-generated, 3 public 5 events + 250 fixture,
 
 - Historical campaign (report dated 2026-12-05; telemetry window `2026-12-04T02:00–03:05Z`, `4625=162`, `4104=530`, `4698=6`): **5,654 events → 68 alerts** (R1 20, R2 48) = **8.5:1**.
 - Historical tuning: R2 **48 → 14** over 24h (later split with R2a to avoid single-cradle FNs); R3 **0 → 4 sequences** after LogonType 3.
-- **Re-measured 2026-12-18 with current rules** (`2026-12-04T02:00–03:05Z` 65m campaign window via Kibana `rules/preview`): **R1 = 20**, **R1b = 0** (no cross-user spray in campaign), **R2 = 8** (burst threshold over 65m vs historical 14 over 24h / 48 per-event), **R2a = 48** (single-event cradles across the 8 clusters; `rules/R2a.ndjson` now configures 10m `host.name` `alert_suppression` to curb burst volume in scheduled runs, though `rules/preview` simulates invocations statelessly and still reports all 48 un-suppressed matches).
+- Re-ran the current rules against the 65m campaign window (`2026-12-04T02:00–03:05Z`) in Kibana `rules/preview` on 2026-12-18:
+  - R1: **20** alerts; R1b: **0** (no cross-user spray in that campaign).
+  - R2: **8** alerts (vs. 14 over 24h previously and 48 before tuning).
+  - R2a: **48** matches across 8 clusters. I added 10m `host.name` `alert_suppression` in `rules/R2a.ndjson`, but `rules/preview` is stateless so it still reports all 48.
 - R3 caught the success **2.109 s** after the last failure in a clean run, and
   **637.58 s** in the run where Windows lockout policy intervened. Both runs are
   kept in the index.
@@ -178,13 +184,6 @@ against Kibana's detection engine with production `winlogbeat-8.17.0` mappings
 (24/24 cases). The cloud suite covers ten CloudTrail rules (76/76 cases). GitHub
 Actions validates both Sigma directories and runs the JSON suites on every push
 and pull request.
-
-## What I can do for you
-
-- Build and tune Elastic detections from Sigma, catching analyzer/mapping/schema pitfalls before deployment.
-- Run purple-team validation and explain every alert (10 traced end-to-end).
-- Balance alert fatigue against false negatives: R2/R2a split, R3 type-3 fix, R6b 4698 coverage.
-- Map Sigma → KQL/EQL, document gaps, and write reproducible lab reports.
 
 ## Limitations
 

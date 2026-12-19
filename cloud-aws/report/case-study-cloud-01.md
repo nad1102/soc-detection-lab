@@ -1,12 +1,14 @@
 # Case study: a CloudTrail detection lab that survives real data
 
-> **2026-12-18 update:** The initial 2026-12-08 phase described below (8 rules, 51 tests) was later expanded to **10 CloudTrail Sigma rules and 76/76 Sigma + ELK temp-index tests**, with all 10 rules validated against real AWS events/fixtures (including `aws_root_account_activity.yml`, `aws_cloudtrail_trail_weakened.yml`, real `PutUserPolicy`, real `PutEventSelectors` camelCase, and real `PutBucketPublicAccessBlock` / `DeleteBucketPublicAccessBlock`). See `../README.md` and `../coverage.md` for the current matrix.
+> **Note (2026-12-18):** This write-up covers the initial 2026-12-08 snapshot (8 rules, 51 tests).
+> The lab has since grown to **10 CloudTrail Sigma rules and 76/76 Sigma + ELK tests**, all backed by real AWS events or fixtures.
+> See [`../README.md`](../README.md) and [`../coverage.md`](../coverage.md) for the current matrix.
 
 ## Context
 
-I built a small AWS sandbox to practise detection engineering on real
+I built a small AWS sandbox to practice detection engineering on real
 CloudTrail management events, not just hand-written fixtures. The lab covered
-identity, logging and S3 behaviours, and ended with eight Sigma rules, 51 test
+identity, logging and S3 behaviors, and ended with eight Sigma rules, 51 test
 cases and a separate Elastic index for replaying events that the original
 ingest could not map.
 
@@ -36,7 +38,7 @@ The first S3 rule used:
 requestParameters.bucketPolicy.Statement.Principal: '*'
 ```
 
-In Sigma, `*` is a wildcard, so the rule matched any principal -- including the
+In Sigma, `*` is a wildcard, so the rule matched any principal, including the
 CloudTrail service principal used by the trail bucket itself. The local positive
 fixture passed, which made the rule look correct.
 
@@ -76,8 +78,9 @@ and a private raw-string policy with `"Action":"*"`) returns 11 positives and
 normalizes a raw-string `bucketPolicy` to an object before indexing, because
 `flattened` rejects a string value.
 
-This is the part I would highlight in an interview: a rule that converts is not
-a rule that works. The mapping and the negative test are part of the detection.
+Main takeaway for me: `sigma convert` passing does not mean the rule will fire
+in Elastic. Without checking the field mapping and running a negative test, the
+rule looked fine on paper and missed real events.
 
 The raw-string branch uses a Principal-adjacent regex, so a private policy with
 `"Action":"*"` or `"Resource":"*"` no longer creates a false positive. It is
@@ -88,7 +91,7 @@ verified in both Sigma and Elasticsearch 8.17 `flattened`.
 between elements of the `Statement` array. A policy that mixes a private `Allow`
 statement with a `Deny` statement carrying `Principal: "*"` can therefore
 cross-match in `sigma match` on the parsed object **and** in the `flattened`
-query — not only in the raw-string branch. Triage such mixed policies before
+query (not only in the raw-string branch). Triage such mixed policies before
 suppressing. Account-level `PutPublicAccessBlock` /
 `DeletePublicAccessBlock` (`s3control.amazonaws.com`) and object-level
 `PutObjectAcl` are out of scope for this rule. `PutInsightSelectors` with an

@@ -12,7 +12,9 @@ from first event to a containment decision.
 - Five ATT&CK scenarios: brute force (T1110.001), PowerShell download cradle
   (T1059.001), cloud sign-in anomaly (T1078.004), Office child process
   (T1204.002), and scheduled-task persistence (T1053.005).
-- Seven core Sigma/EQL rules (R1-R7) in the initial 2026-12-05 campaign, later expanded to **10 Windows rules** (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`, `R5`, `R6`, `R6b`, `R7`), **11 hunting queries**, and ten end-to-end alert traces. Scenario 5 now pairs R6 (`schtasks.exe`) with R6b (Security 4698 `TaskContent`); R7 adds LSASS `process_access` validated with live Sysmon EID 10 telemetry.
+- Seven core Sigma/EQL rules (R1-R7) in the initial 2026-12-05 campaign, later expanded to **10 Windows rules**
+  (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`, `R5`, `R6`, `R6b`, `R7`), **11 hunting queries**, and ten end-to-end alert traces.
+  Scenario 5 now pairs R6 (`schtasks.exe`) with R6b (Security 4698 `TaskContent`); R7 adds LSASS `process_access` backed by live Sysmon EID 10 telemetry.
 - A scripted campaign: 5,654 events produced 68 alerts, with a clean takeover
   gap of 2.109 s and a 637.58 s gap when a 10/10/10 lockout intervened.
 
@@ -34,7 +36,7 @@ R2 matched three keyword-bearing PowerShell 4104 events per host in five
 minutes. On the campaign data it produced 48 alerts for eight incidents.
 
 I replaced per-event matching with a host threshold and documented the trade-off:
-the detection still covers the behaviour, but an attacker who spreads activity
+the detection still covers the behavior, but an attacker who spreads activity
 across hosts or slows down can evade it. The same 24-hour data dropped from 48
 alerts to 14 without deleting the rule.
 

@@ -31,15 +31,15 @@ scenario-5 = 5. **Total 19.**
 ## Missing / partial
 
 - **scenario-3**: missing `01-overview.png`, `02-attack-or-log.png`,
-  `05-investigation.png` — **partial set (dataset-based)**.
+  `05-investigation.png` (**partial set, dataset-based**).
 - **scenario-4**: missing `01-overview.png`, `04-alert.png`,
-  `05-investigation.png` — **partial set (dataset-based)**.
+  `05-investigation.png` (**partial set, dataset-based**).
 - scenario-5 keeps `04-alert-context-r3.png` on purpose: it is an R3 alert,
   not a 4698 task rule; renaming it to `04-alert.png` would misrepresent it.
 
 ## Duplicates
 
-None — 19 unique SHA-256 hashes.
+None: 19 unique SHA-256 hashes.
 
 ## Integrity
 

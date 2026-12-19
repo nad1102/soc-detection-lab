@@ -1,7 +1,7 @@
 # AWS CloudTrail detection lab
 
 Purpose: capture real AWS CloudTrail management events in a small sandbox,
-simulate ATT&CK behaviours, export the events, and validate Sigma rules against
+simulate ATT&CK behaviors, export the events, and validate Sigma rules against
 real fixtures, synthetic edge cases and Elastic.
 
 ## Stack
@@ -44,7 +44,7 @@ real fixtures, synthetic edge cases and Elastic.
 
 > **Lab finding (Root activity):** Inspecting the real lab `attach-user-policy.json`
 > fixture showed that lab admin actions were performed using `userIdentity.type: Root`
-> (`mfaAuthenticated: false`) — the exact operational risk
+> (`mfaAuthenticated: false`). That is the exact operational risk
 > `aws_root_account_activity.yml` is designed to catch.
 >
 > **Lab finding (`policyArn` dynamic `text` mapping):** Running exact
@@ -120,10 +120,9 @@ cross-match; triage before suppressing.
 `IncludeManagementEvents: false`, `ReadWriteType: ReadOnly`, basic
 `ExcludeManagementEventSources` (`kms.amazonaws.com`, `rdsdata.amazonaws.com`),
 or `advancedEventSelectors` restricting `readOnly = true` or excluding an
-`eventSource` (`notEquals`), and excludes failed calls. Both **camelCase**
-(`includeManagementEvents`, `readWriteType`, `excludeManagementEventSources` —
-observed in real AWS CloudTrail telemetry) and **PascalCase** (synthetic
-fixtures) are matched explicitly. Full basic and full
+`eventSource` (`notEquals`), and excludes failed calls. Both **camelCase** (`includeManagementEvents`, `readWriteType`,
+`excludeManagementEventSources`, observed in real AWS CloudTrail telemetry) and
+**PascalCase** (synthetic fixtures) are matched explicitly. Full basic and full
 `advancedEventSelectors` (`eventCategory equals ["Management"]`) are negative
 tests. `advancedEventSelectors` clauses can cross-match across `fieldSelectors`
 array objects; simply omitting a Management selector (= absence) and
@@ -170,8 +169,8 @@ suite on every push and pull request (`.github/workflows/detections.yml`).
 - `ConsoleLogin` is region-agnostic in the rule and excludes federated identity
   types (`AssumedRole`, `FederatedUser`, `SAMLUser`, `WebIdentityUser`). Real
   sandbox logins were recorded in `ap-southeast-2` (no-MFA IAMUser),
-  `us-west-2` (Root with `MFAUsed: Yes` via `root-console-login-real.json` —
-  proving Root `ConsoleLogin` must be queried in the signin region, not just
+  `us-west-2` (Root with `MFAUsed: Yes` via `root-console-login-real.json`,
+  which proves Root `ConsoleLogin` must be queried in the signin region, not just
   `us-east-1` or `ap-southeast-2`), and the synthetic fixture uses `us-east-1`.
 - All 10 cloud rules (76/76 cases, all 10 validated with real AWS CloudTrail
   events/fixtures) are validated via ELK temp-index testing

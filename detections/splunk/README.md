@@ -16,7 +16,7 @@ and 3 Sigma 2.0 correlations (`R1` event_count, `R2` event_count, and `R1b`
 
 ## Live Splunk status
 
-**NOT EXECUTED — Splunk live blocked: Docker Desktop daemon did not start on Windows Server 2022**
+**NOT EXECUTED: Splunk live blocked (Docker Desktop daemon did not start on Windows Server 2022)**
 (`com.docker.service` started and `Docker Desktop.exe` launched, but `docker version`
 did not expose `Server:` within the 5-minute timeout on `npipe:////./pipe/dockerDesktopLinuxEngine`,
 so Docker Desktop and the service were stopped again). A Splunk Enterprise Free

@@ -49,13 +49,12 @@ splitting checks so `Action`/`Resource` may come before `Effect`. Mixed policies
 with a non-Allow `"Allow"` string in one statement and admin permissions in
 another can cross-match; triage before suppressing.
 
-Tested: **All 10 rules validated with real AWS events/fixtures** (`ConsoleLogin` no-MFA in `ap-southeast-2`, Root `ConsoleLogin` MFA=Yes in `us-west-2` + Root `AttachUserPolicy`, `CreateAccessKey` in `us-east-1`, `AttachUserPolicy` AdministratorAccess, `StopLogging`, `UpdateTrail` generic, `aws_cloudtrail_trail_weakened` via `update-trail-real.json`, `PutUserPolicy` inline admin in `us-east-1`, `PutEventSelectors` ReadOnly camelCase in `ap-southeast-2`, and S3 public policy + `PutBucketPublicAccessBlock` / `DeleteBucketPublicAccessBlock` real telemetry). All ten rules have positive and negative tests; the Sigma suite has
-**76 cases** (22 S3 cases: 13 positive / 9 negative; 8 Root cases: 4 positive / 4 negative) and the ELK temp-index suite
-(`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline`
-queries, test mapping mirroring `05-ingest-elk.ps1`) also passed **76/76** (`remaining=0`).
-Note: existing immutable indices `cloudtrail-aws-main`/`current` map
-`requestParameters.policyArn` dynamically as `text`+`.keyword`, so the exact
-`--without-pipeline` Lucene query returns `0` on `cloudtrail-aws-main`, whereas
-`.keyword` returns `1` (the real `AttachUserPolicy` event). Recommendation: add
-`policyArn: keyword` to the `cloudtrail-aws` template or deploy with a `.keyword`
-field mapping (not applied to existing indices due to the lab guardrail).
+All 10 rules have real AWS events or fixtures, plus positive and negative tests:
+- Real IAM and login events: `ConsoleLogin` no-MFA (`ap-southeast-2`), Root `ConsoleLogin` MFA=Yes (`us-west-2`), Root `AttachUserPolicy`, `CreateAccessKey` (`us-east-1`), and `AttachUserPolicy` AdministratorAccess.
+- Real logging and policy events: `StopLogging`, `UpdateTrail`, `trail_weakened` (`update-trail-real.json`), `PutUserPolicy` inline admin (`us-east-1`), and `PutEventSelectors` ReadOnly camelCase (`ap-southeast-2`).
+- Real S3 events/fixtures: public bucket policy, `PutBucketPublicAccessBlock`, and `DeleteBucketPublicAccessBlock`.
+- Sigma test suite: **76/76** pass (22 S3 cases: 13 positive / 9 negative; 8 Root cases: 4 positive / 4 negative).
+- ELK temp-index suite (`tests/run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, mapping mirrors `05-ingest-elk.ps1`): **76/76** pass (`remaining=0`).
+- Legacy index note: immutable `cloudtrail-aws-main` and `cloudtrail-aws-current` map `requestParameters.policyArn` dynamically as `text`+`.keyword`.
+  Exact `--without-pipeline` Lucene returns `0` on `cloudtrail-aws-main`, while `.keyword` returns `1` (the real `AttachUserPolicy` event).
+  Recommendation: add `policyArn: keyword` to the `cloudtrail-aws` template or deploy with a `.keyword` mapping (legacy indices left untouched due to lab guardrails).

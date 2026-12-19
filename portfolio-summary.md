@@ -1,4 +1,4 @@
-# Portfolio summary — SOC detection lab
+# Portfolio summary: SOC detection lab
 
 Windows lab: five scenarios, ten rules (`R1`, `R1b`, `R2`, `R2a`, `R3`, `R4`,
 `R5`, `R6`, `R6b`, `R7`), eleven hunting queries. Cloud lab: ten CloudTrail
@@ -18,7 +18,9 @@ rules, 76 positive/negative tests. Numbers below are measured, not estimated.
 - 11 hunting queries: Q1 220 · Q2 79 · Q3 6 · Q4 503 · Q5 1 · Q6 19 (campaign; 25 total 4698) · Q7 4/2 · Q8 1/1;
   Q9/Q10/Q11 are rule-backed R6/R7/R2a queries (not 24h campaign counts).
 - Historical campaign (`2026-12-04T02:00–03:05Z`, reported 2026-12-05): 5,654 events → 68 alerts (R1 20, R2 48) = 8.5 alerts/incident; historical tuning R2 48 → 14 (24h).
-- **Re-measured 2026-12-18 with current rules** (65m campaign window via Kibana `rules/preview`): **R1 = 20**, **R1b = 0**, **R2 = 8**, **R2a = 48** (`rules/R2a.ndjson` adds 10m `host.name` `alert_suppression` for scheduled execution, while stateless `rules/preview` still returns 48).
+- Re-ran current rules over the 65m campaign window via Kibana `rules/preview` on 2026-12-18:
+  - R1: **20**, R1b: **0**, R2: **8**, R2a: **48**.
+  - `rules/R2a.ndjson` configures 10m `host.name` `alert_suppression` for scheduled runs; stateless `rules/preview` still returns 48.
 - Tuning: R3 0 → 4 sequences after accepting LogonType 3.
 - R6b (Security 4698 `TaskContent`): matched **5 / 25** real lab 4698 events (**4 attack tasks + 1 deliberate lab noise task `\LAB_NOISE`**) and **0 / 20** built-in Windows tasks after removing the `http://` XML `xmlns` trap.
 - Gaps: 2.109 s clean logon; 637.58 s lockout.
@@ -32,7 +34,11 @@ rules, 76 positive/negative tests. Numbers below are measured, not estimated.
   StopLogging/DeleteTrail, CloudTrail trail security weakened (high), generic
   UpdateTrail (low), CloudTrail event selectors weakened (basic +
   `advancedEventSelectors`), and public S3 policy/ACL.
-- **76/76** Sigma tests AND **76/76** ELK temp-index tests (`run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, test mapping mirroring `05-ingest-elk.ps1`); **10/10 rules validated with real AWS events/fixtures** (`ConsoleLogin` no-MFA in `ap-southeast-2`, Root `ConsoleLogin` `MFAUsed: Yes` in `us-west-2` + Root `AttachUserPolicy`, `CreateAccessKey`, `AttachUserPolicy` admin, `StopLogging`, `UpdateTrail`, `trail_weakened`, `PutUserPolicy` inline admin in `us-east-1`, `PutEventSelectors` camelCase in `ap-southeast-2`, and S3 public policy + `PutBucketPublicAccessBlock`/`DeleteBucketPublicAccessBlock` real fixtures).
+- **76/76** Sigma tests and **76/76** ELK temp-index tests pass (`run-elastic-cloud-tests.ps1`, exact `sigma convert -t lucene --without-pipeline` queries, mapping mirrors `05-ingest-elk.ps1`).
+- **10/10 rules validated with real AWS events or fixtures:**
+  - `ConsoleLogin` no-MFA (`ap-southeast-2`), Root `ConsoleLogin` `MFAUsed: Yes` (`us-west-2`), and Root `AttachUserPolicy`.
+  - `CreateAccessKey`, `AttachUserPolicy` admin, `StopLogging`, `UpdateTrail`, and `trail_weakened`.
+  - `PutUserPolicy` inline admin (`us-east-1`), `PutEventSelectors` camelCase (`ap-southeast-2`), and S3 public policy plus real `PutBucketPublicAccessBlock`/`DeleteBucketPublicAccessBlock` fixtures.
 - Windows rules: **40/40** JSON logic fixtures, **30/30** live Elastic queries/EQL
   (R4 uses cardinality; the real New Terms engine is validated separately by
   `tests/elastic/run-new-terms-test.ps1`, 4 alerts and 3 negatives), and
@@ -42,7 +48,7 @@ rules, 76 positive/negative tests. Numbers below are measured, not estimated.
   `cloudtrail-aws-main` and `cloudtrail-aws-current`.
 - GitHub Actions validates both Sigma directories and runs both JSON suites.
 
-## Honest limitations
+## Limitations
 
 - Scenario 3 fixture is **synthetic, not real telemetry**; public telemetry is
   only 5 events. ES audit is unavailable on the Basic license.

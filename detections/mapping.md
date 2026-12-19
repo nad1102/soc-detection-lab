@@ -37,11 +37,38 @@
 
 ## Detection notes & live findings
 
-- **R2/R2a split & analyzer finding:** A real PowerShell download cradle (`IEX (New-Object Net.WebClient).DownloadString(...)`) generates a single 4104 event, so R2's 3-event burst threshold missed single-cradle attacks. R2a handles single-event `(download and exec)` cradles and AMSI tampering, while R2 remains a burst detector for weaker signals (`FromBase64String`, standalone terms) with `from: now-5m` lookback aligned to its 5m aggregation window. Additionally, `_analyze` on `message` (`standard` analyzer) showed that dotted/colon expressions tokenize as compound tokens (`wc.downloadstring`, `system.net.webclient`, `env:amsiinitfailed`), causing plain KQL phrase queries (`message:"DownloadString"`, `message:"amsiInitFailed"`) to fail in Kibana preview (0 alerts for R2; 2/3 for R2a). Switching dotted/colon terms to KQL wildcards (`*downloadstring*`, `*net.webclient*`, `*amsiinitfailed*`) while keeping phrase queries for hyphenated cmdlets (`"Invoke-Expression"`, `"Invoke-WebRequest"` — split by `standard` into two tokens) passed all Kibana preview tests.
-- **Deployed == tested for R3/R5/R6/R6b/R7:** Previously `rules/R5..R7.ndjson` held untested KQL strings while `run-elastic-tests.ps1` tested EQL from `rules.eql` (masking case-sensitivity risk on `winlogbeat-*`). `R3.ndjson`, `R5.ndjson`, `R6.ndjson`, `R6b.ndjson`, and `R7.ndjson` are now `type: eql` with queries identical to `rules.eql`, enforced by offline CI checks and verified via both `_eql/search` (without lowercasing) and Kibana rule preview (`from: now-6m` on R5/R6/R6b/R7; replay of 2020 EVTX requires overriding R5 `from` to `now-10y`).
-- **R6 vs R6b & `http://` XML trap:** R6 covers `schtasks.exe` (`/create` and `-create`, `%TEMP%`, `%PUBLIC%`), while R6b covers Security EventID 4698 `TaskContent` so `Register-ScheduledTask`/COM tasks are detected. Live inspection of `winlogbeat-*` confirmed `winlog.event_data.TaskContent` is mapped as `keyword` without `ignore_above`, so all 25 real 4698 docs are searchable. Including `'http://'` in `TaskContent` caused a **100% false-positive rate (25/25)** because every Task Scheduler XML begins with `xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"`. With `http://`/`https://` removed (URL-in-arguments documented as a gap), R6b matched **5 / 25** real 4698 events (**4 attack tasks + 1 deliberate lab noise task `\LAB_NOISE`** invoking `powershell.exe -File C:\lab\noise.ps1`) and **0 / 20** built-in Windows tasks.
-- **R7 telemetry & filter:** Default SwiftOnSecurity Sysmon config omits EventID 10 (`ProcessAccess`) on `lsass.exe`, so R7 had synthetic fixtures only (a mergeable XML snippet + instructions are in `lab/sysmon/`). Exclusions were tightened from suffix `\svchost.exe` to exact full paths (`C:\Windows\System32\svchost.exe`, Defender directories) so `C:\Users\Public\svchost.exe` masquerading is not excluded.
-- **R1 / R1b:** R1 window was aligned from `now-12m` to `now-10m` (matching Sigma) and excludes `*$`. R1b adds password-spray detection (`>= 5` distinct users per non-loopback IP in 10m).
-- **R3 case & IP caveat:** EQL `sequence by TargetUserName` is case-sensitive (4625 records typed username, 4624 canonical SAM name), and local logon types may report `IpAddress: "-"`. Recommended production fix is a lowercase normalized field at ingest (not applied due to lab pipeline guardrail).
-- **R4 schema & cold-start:** Fixture mixes Sentinel `ResultType` with Graph-style `Location.countryOrRegion` (Sentinel `SigninLogs` uses `LocationDetails.countryOrRegion`). Elastic New Terms has a 30-day cold-start window where every user/country pair appears new.
-- **AWS `policyArn` dynamic `text` mapping:** Running `sigma convert -t lucene --without-pipeline` for `aws_iam_admin_policy_attached.yml` returned `0` hits on `cloudtrail-aws-main` because dynamic mapping indexes `requestParameters.policyArn` as `text` (splitting on `:` and `/`) plus `.keyword`. Querying `.keyword` restored `1` hit. `cloud-aws/scripts/05-ingest-elk.ps1` now maps `policyArn` as `keyword` for new indices, and `cloud-aws/tests/run-elastic-cloud-tests.ps1` passed **76/76** mirroring that mapping. Recommendation: add `policyArn: keyword` to the `cloudtrail-aws` template or deploy with a `.keyword` mapping (not applied to legacy indices due to the lab guardrail).
+R2 / R2a split and analyzer fix:
+- A real download cradle (`IEX (New-Object Net.WebClient).DownloadString(...)`) emits a single 4104 event, so R2's 3-event burst threshold missed it.
+- R2a handles single-event `(download and exec)` cradles and AMSI tampering. R2 remains a burst detector for weaker signals (`FromBase64String`, standalone terms) with `from: now-5m`.
+- `_analyze` on `message` (`standard` analyzer) showed dotted and colon expressions stay compound tokens (`wc.downloadstring`, `system.net.webclient`, `env:amsiinitfailed`).
+- Plain KQL phrase queries (`message:"DownloadString"`, `message:"amsiInitFailed"`) failed in Kibana preview (0 alerts for R2; 2/3 for R2a).
+- Switching dotted and colon terms to KQL wildcards (`*downloadstring*`, `*net.webclient*`, `*amsiinitfailed*`) passed all preview tests.
+  Hyphenated cmdlets (`"Invoke-Expression"`, `"Invoke-WebRequest"`) stay as phrase queries because `standard` splits them into two tokens.
+
+Deployed == tested for R3, R5, R6, R6b, and R7:
+- Previously `rules/R5..R7.ndjson` held untested KQL strings while `run-elastic-tests.ps1` tested EQL from `rules.eql`, hiding case-sensitivity risks on `winlogbeat-*`.
+- `R3.ndjson`, `R5.ndjson`, `R6.ndjson`, `R6b.ndjson`, and `R7.ndjson` are now `type: eql` with queries matching `rules.eql` verbatim.
+- Offline CI enforces equality, and both `_eql/search` (without lowercasing) and Kibana rule preview verify them (`from: now-6m`; 2020 EVTX replay overrides R5 `from` to `now-10y`).
+
+R6 vs. R6b and the `http://` XML trap:
+- R6 covers `schtasks.exe` (`/create` and `-create`, `%TEMP%`, `%PUBLIC%`). R6b checks Security EventID 4698 `TaskContent` to catch `Register-ScheduledTask` and COM tasks.
+- Live `winlogbeat-*` inspection confirmed `winlog.event_data.TaskContent` is mapped as `keyword` without `ignore_above`, so all 25 real 4698 docs are searchable.
+- Including `'http://'` triggered **25/25 (100%) FPs** because every Task Scheduler XML starts with `xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"`.
+- Dropping `http://`/`https://` (URL-in-arguments remains a documented gap) gave **5 / 25** real hits (4 attack tasks + `\LAB_NOISE` running `powershell.exe -File C:\lab\noise.ps1`) and **0 / 20** OS tasks.
+
+R7 telemetry and filter:
+- Default SwiftOnSecurity Sysmon omits EventID 10 (`ProcessAccess`) on `lsass.exe`, so R7 initially had synthetic fixtures only (`lab/sysmon/` holds the mergeable snippet and live capture notes).
+- Exclusions moved from suffix `\svchost.exe` to exact full paths (`C:\Windows\System32\svchost.exe`, Defender directories) so `C:\Users\Public\svchost.exe` alerts.
+
+R1, R1b, R3, and R4 notes:
+- R1 lookback moved from `now-12m` to `now-10m` (matching Sigma) and excludes `*$`. R1b catches password spraying (`>= 5` distinct users per non-loopback IP in 10m).
+- EQL `sequence by TargetUserName` in R3 is case-sensitive (4625 logs the typed name, 4624 the canonical SAM name), and local logons may show `IpAddress: "-"`.
+  A lowercase normalized field at ingest would fix that in production (not applied here due to the lab pipeline guardrail).
+- R4 fixture mixes Sentinel `ResultType` with Graph-style `Location.countryOrRegion` (Sentinel `SigninLogs` uses `LocationDetails.countryOrRegion`).
+  Elastic New Terms has a 30-day cold-start window where every user/country pair looks new.
+
+AWS `policyArn` dynamic `text` mapping:
+- `sigma convert -t lucene --without-pipeline` for `aws_iam_admin_policy_attached.yml` returned `0` hits on legacy `cloudtrail-aws-main`.
+- Dynamic mapping indexes `requestParameters.policyArn` as `text` (splitting on `:` and `/`) plus `.keyword`; querying `.keyword` restored `1` hit.
+- `cloud-aws/scripts/05-ingest-elk.ps1` now maps `policyArn` as `keyword` for new indices, and `cloud-aws/tests/run-elastic-cloud-tests.ps1` passed **76/76** with that mapping.
+- Recommendation: add `policyArn: keyword` to the `cloudtrail-aws` template or query `.keyword` (legacy indices were left untouched due to the lab guardrail).
